@@ -275,44 +275,63 @@
             (js->clj :keywordize-keys true))))
     (catch :default _ nil)))
 
-(defn amplify-refresh-credentials
-  ([{:keys [do-post-with-retry post-for attempt body-str] :as interrupted-call}]
-   (let [config (get-config)
-         refresh-token (:refresh-token (auth))]
+(defn refresh-session!
+  "Asks Cognito at `url` for a new id-token. A new valid token goes to
+   `on-token`. A refusal, an answer without a valid token, or a request that
+   still did not reach Cognito after each of `retry-delays` goes to
+   `on-lost`: the session cannot be restored."
+  [{:keys [url body retry-delays on-token on-lost]}]
+  (let [request
+        (clj->js {:method  "POST"
+                  :headers {"Content-Type" "application/x-www-form-urlencoded"}
+                  :body    body})]
+    (letfn [(attempt [retries]
+              (.then (.fetch js/window url request)
+                     (fn [response]
+                       (if (.-ok response)
+                         (.then (.json response)
+                                (fn [answer]
+                                  (let [id-token (.-id_token answer)]
+                                    (if (valid-id-token? id-token)
+                                      (on-token id-token)
+                                      (on-lost)))))
+                         (on-lost)))
+                     (fn [_]
+                       (if-let [delay
+                                (utils/retry-delay retry-delays retries)]
+                         (js/setTimeout #(attempt (inc retries)) delay)
+                         (on-lost)))))]
+      (attempt 0))))
 
+(defn- forget-session!
+  []
+  (store-auth! {})
+  (rf/dispatch [::events/open-dialog :login]))
+
+(defn amplify-refresh-credentials
+  "Restores the session from the stored refresh token, then sends again the
+   request that found its token expired (`interrupted-call`, from
+   edd.client). Without a refresh token, or when the session cannot be
+   restored, the stored session is dropped and the login dialog opens, so
+   pages waiting for credentials show the logged-out state."
+  ([{:keys [do-post-with-retry post-for props attempt body-str] :as interrupted-call}]
+   (let [config
+         (get-config)
+
+         refresh-token
+         (:refresh-token (auth))]
      (if refresh-token
-       (-> (.fetch js/window (str "https://" (:domain config) "/oauth2/token")
-                   (clj->js {:method  "POST"
-                             :headers {"Content-Type" "application/x-www-form-urlencoded"}
-                             :body    (str
-                                       "grant_type=refresh_token&"
-                                       "client_id=" (:user-pool-web-client-id config) "&"
-                                       "refresh_token=" refresh-token)}))
-           (.then (fn [%]
-                    (let [status (.-status %)]
-                      (if (> status 299)
-                        (-> (.text %)
-                            (.then (fn []
-                                     (doall
-                                      (-> js/window
-                                          (.-localStorage)
-                                          (.setItem "auth" "{}"))
-                                      (rf/dispatch [::events/open-dialog :login])))))
-                        (.json %)))))
-           (.then (fn [%]
-                    (let [id-token (-> %
-                                       (js->clj :keywordize-keys true)
-                                       (:id_token))]
-                      (if (valid-id-token? id-token)
-                        (rf/dispatch [::events/login-succeeded {:id-token id-token}])
-                        (do
-                          (-> js/window
-                              (.-localStorage)
-                              (.setItem "auth" "{}"))
-                          (rf/dispatch [::events/open-dialog :login]))))))
-           (.then (when (some? interrupted-call)
-                    (do-post-with-retry post-for attempt body-str))))
-       (rf/dispatch [::events/open-dialog :login]))))
+       (refresh-session! {:url          (str "https://" (:domain config) "/oauth2/token")
+                          :body         (str "grant_type=refresh_token&"
+                                             "client_id=" (:user-pool-web-client-id config) "&"
+                                             "refresh_token=" refresh-token)
+                          :retry-delays utils/default-retry-delays
+                          :on-token     (fn [id-token]
+                                          (rf/dispatch [::events/login-succeeded {:id-token id-token}])
+                                          (when (some? interrupted-call)
+                                            (do-post-with-retry post-for props attempt body-str)))
+                          :on-lost      forget-session!})
+       (forget-session!))))
   ([] (amplify-refresh-credentials nil)))
 
 (fx/reg-fx

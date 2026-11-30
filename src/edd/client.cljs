@@ -341,7 +341,7 @@
                                 (some? handle-expired-jwt-func))
                          (handle-expired-jwt-func {:do-post-with-retry do-post-with-retry
                                                    :post-for           post-for
-                                                   :props              post-for
+                                                   :props              props
                                                    :attempt            attempt
                                                    :body-str           body-str})
                          r))))

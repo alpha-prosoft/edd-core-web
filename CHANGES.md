@@ -2,6 +2,22 @@
 
 ## Changes
 
+**[AP-1144]** Session refresh recovers instead of hanging
+When restoring a session from the stored refresh token could not reach
+Cognito (a network error), nothing happened: the stored session stayed,
+the user was never logged in and pages waiting for credentials showed a
+skeleton forever.
+
+- refresh-session! asks the token endpoint again after each of the
+  default retry delays; a refusal, an answer without a valid id-token or
+  an endpoint that stays unreachable ends the session: the stored tokens
+  are dropped and the login dialog opens.
+- A refused refresh no longer also runs the success branch (it cleared
+  the session and opened the dialog twice).
+- A request interrupted by an expired token is sent again after the new
+  token arrived, with its own props; it was sent at once, before the
+  refresh, with the request type as props.
+
 **[AP-1138]** NOTICE: alpha-prosoft keeps copyright, licenses RBI
 - Replaces the earlier statement that alpha-prosoft contributions are
   donated to RBI and that RBI holds their copyright

@@ -130,3 +130,86 @@
   (is
    (= "https://cognito-idp.eu-central-1.amazonaws.com"
       (core/cognito-url "eu-central-1"))))
+
+(def ^:private id-token
+  (str "eyJhbGciOiJub25lIn0."
+       (js/btoa (.stringify js/JSON #js {:email "user@example.com" :sub "user"}))
+       ".signature"))
+
+(defn- refresh-with!
+  "Refreshes the session against a Cognito that gives `answers` in turn and
+   calls `check` with the URLs fetched and the outcome."
+  [answers delays done check]
+  (let [original
+        (.-fetch js/window)
+
+        calls
+        (atom [])
+
+        finish
+        (fn [outcome]
+          (set! (.-fetch js/window) original)
+          (check @calls outcome)
+          (done))]
+    (set! (.-fetch js/window)
+          (fn [url _]
+            (let [seen
+                  (swap! calls conj url)]
+              (reply (nth answers (dec (count seen)) (last answers))))))
+    (core/refresh-session! {:url          "https://auth.example.com/oauth2/token"
+                            :body         "grant_type=refresh_token"
+                            :retry-delays delays
+                            :on-token     #(finish [:token %])
+                            :on-lost      #(finish [:lost])})))
+
+(deftest an-unreachable-token-endpoint-is-asked-again
+  (async done
+         (refresh-with! [:network :network [200 {:id_token id-token}]]
+                        [1 1]
+                        done
+                        (fn [calls outcome]
+                          (is
+                           (= 3
+                              (count calls)))
+
+                          (is
+                           (= [:token id-token]
+                              outcome))))))
+
+(deftest a-session-that-stays-unreachable-is-lost
+  (async done
+         (refresh-with! [:network]
+                        [1 1]
+                        done
+                        (fn [calls outcome]
+                          (is
+                           (= 3
+                              (count calls)))
+
+                          (is
+                           (= [:lost]
+                              outcome))))))
+
+(deftest a-refused-refresh-token-is-not-sent-again
+  (async done
+         (refresh-with! [[400 {:error "invalid_grant"}]]
+                        [1 1]
+                        done
+                        (fn [calls outcome]
+                          (is
+                           (= 1
+                              (count calls)))
+
+                          (is
+                           (= [:lost]
+                              outcome))))))
+
+(deftest an-answer-without-a-valid-token-loses-the-session
+  (async done
+         (refresh-with! [[200 {:id_token "not-a-jwt"}]]
+                        [1 1]
+                        done
+                        (fn [_ outcome]
+                          (is
+                           (= [:lost]
+                              outcome))))))
