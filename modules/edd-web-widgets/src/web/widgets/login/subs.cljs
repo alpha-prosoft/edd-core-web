@@ -126,6 +126,21 @@
    (::db/register-note db)))
 
 (rf/reg-sub
+ ::consent-documents
+ (fn [db]
+   (utils/consent-documents (::db/consent db) db)))
+
+(rf/reg-sub
+ ::consent-checked?
+ (fn [db]
+   (boolean (::db/consent-checked? db))))
+
+(rf/reg-sub
+ ::consent-accepted
+ (fn [db]
+   (::db/consent-accepted db)))
+
+(rf/reg-sub
  ::announce
  (fn [db]
    (::db/announce db)))

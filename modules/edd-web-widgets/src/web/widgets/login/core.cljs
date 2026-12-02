@@ -212,19 +212,28 @@
   []
   (:user-pool-web-client-id (get-config)))
 
+(defn sign-up-body
+  [client-id {:keys [username password client-metadata]}]
+  (let [email
+        (utils/sent-email username)
+
+        body
+        {:ClientId       client-id
+         :Username       email
+         :Password       password
+         :UserAttributes [{:Name  "email"
+                           :Value email}]}]
+    (if client-metadata
+      (assoc body :ClientMetadata client-metadata)
+      body)))
+
 (fx/reg-fx
  :amplify-register
- (fn [{:keys [username password on-success] :as request}]
-   (let [email
-         (utils/sent-email username)]
-     (cognito-call! "SignUp"
-                    {:ClientId       (client-id)
-                     :Username       email
-                     :Password       password
-                     :UserAttributes [{:Name  "email"
-                                       :Value email}]}
-                    request
-                    (answer-to on-success)))))
+ (fn [{:keys [on-success] :as request}]
+   (cognito-call! "SignUp"
+                  (sign-up-body (client-id) request)
+                  request
+                  (answer-to on-success))))
 
 (fx/reg-fx
  :amplify-verify

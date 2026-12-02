@@ -51,6 +51,10 @@
         :unknown-error          "Etwas ist schiefgelaufen. Versuchen Sie es gleich noch einmal."
         :account-not-confirmed  "Dieses Konto ist noch nicht bestätigt, daher kann das Passwort nicht zurückgesetzt werden."
         :confirm-account        "Konto mit dem Code aus Ihrer E-Mail bestätigen"
+        :consent                {:sentence       "Ich akzeptiere die {documents}."
+                                 :separator      ", die "
+                                 :last-separator " und die "}
+        :accept-consent         "Bitte akzeptieren Sie die AGB und die Datenschutzerklärung, um ein Konto zu erstellen."
         :no-account?            "Noch kein Konto?"
         :create-account         "Konto erstellen"
         :have-account?          "Bereits ein Konto?"

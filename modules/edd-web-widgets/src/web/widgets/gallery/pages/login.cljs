@@ -10,6 +10,10 @@
    [web.widgets.login.events :as events]
    [web.widgets.login.views :refer [LoginBar]]))
 
+(def ^:private consent
+  {:documents [{:href "#terms" :label "terms (AGB)"}
+               {:href "#privacy" :label "privacy policy"}]})
+
 (def ^:private states
   [[:login "Log in" {::db/form-type :login}]
    [:remembered "Log in: email remembered" {::db/form-type :login
@@ -20,6 +24,14 @@
                               ::db/error-message-visible true
                               ::db/error-message         :invalid-credentials}]
    [:register "Create an account" {::db/form-type :register}]
+   [:consent "Create an account: consent" {::db/form-type :register
+                                           ::db/consent   consent}]
+   [:consent-missing "Create an account: consent missing" {::db/form-type             :register
+                                                           ::db/consent               consent
+                                                           ::db/username              "someone@example.com"
+                                                           ::db/password              "Passw0rd-x"
+                                                           ::db/error-message-visible true
+                                                           ::db/error-message         :accept-consent}]
    [:forgot "Reset: address" {::db/form-type :forgot-password}]
    [:forgot-busy "Reset: sending" {::db/form-type :forgot-password
                                    ::db/username  "someone@example.com"
@@ -49,6 +61,8 @@
            ::db/notice                nil
            ::db/loading?              false
            ::db/resending?            false
+           ::db/consent               nil
+           ::db/consent-checked?      false
            ::db/dialog-visible        true}
           state)))
 
@@ -109,7 +123,7 @@
    {:id    :login
     :group "Widgets"
     :title "Login bar"
-    :doc   "Login, register and logout buttons with the login dialog. Shown once ::initialize-db ran; signing in needs the Cognito config from login.core/init. Options go to ::events/init: :remember-email (default true), :register-note, :translations, :focus-fallback, :announce (the app's announcer instead of the dialog's live region), :retry-delays (default [1000 3000], [] for none), :region (default: from the user pool id)."
+    :doc   "Login, register and logout buttons with the login dialog. Shown once ::initialize-db ran; signing in needs the Cognito config from login.core/init. Options go to ::events/init: :remember-email (default true), :register-note, :translations, :focus-fallback, :announce (the app's announcer instead of the dialog's live region), :retry-delays (default [1000 3000], [] for none), :region (default: from the user pool id), :consent ({:documents [{:href :label}] :on-accepted fn}: a required checkbox on the sign-up)."
     :props props-doc
     :variants
     [(example {:id :bar :title "Logged out"}

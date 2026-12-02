@@ -51,6 +51,10 @@
         :unknown-error          "Что-то пошло не так. Попробуйте ещё раз чуть позже."
         :account-not-confirmed  "Этот аккаунт ещё не подтверждён, поэтому пароль нельзя сбросить."
         :confirm-account        "Подтвердите аккаунт кодом из письма"
+        :consent                {:sentence       "Я принимаю: {documents}."
+                                 :separator      ", "
+                                 :last-separator " и "}
+        :accept-consent         "Чтобы создать аккаунт, примите условия и политику конфиденциальности."
         :no-account?            "Нет аккаунта?"
         :create-account         "Создать аккаунт"
         :have-account?          "Уже есть аккаунт?"

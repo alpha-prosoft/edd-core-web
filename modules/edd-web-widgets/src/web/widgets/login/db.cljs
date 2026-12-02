@@ -22,4 +22,6 @@
    ::resending?              false
    ::notice                  nil
    ::submits                 0
-   ::confirmed?              false})
+   ::confirmed?              false
+   ::consent-checked?        false
+   ::consent-accepted        nil})

@@ -68,6 +68,23 @@
    (nil?
     (utils/sent-email nil))))
 
+(deftest a-missing-consent-keeps-the-sign-up-and-points-at-the-checkbox
+  (is
+   (= :accept-consent
+      (utils/submit-problem :register {:username         "someone@example.com"
+                                       :password         "Passw0rd-x"
+                                       :consent-missing? true})))
+
+  (is
+   (nil?
+    (utils/submit-problem :login {:username         "someone@example.com"
+                                  :password         "Passw0rd-x"
+                                  :consent-missing? true})))
+
+  (is
+   (= :consent
+      (utils/error-field :register :accept-consent))))
+
 (deftest submit-problem-judges-the-values-sent
   (is
    (nil?

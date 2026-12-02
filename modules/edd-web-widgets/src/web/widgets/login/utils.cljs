@@ -76,7 +76,7 @@
 
 (defn submit-problem
   "What keeps the dialog's form from being sent, judged on the values it holds when it is sent; nil when nothing does."
-  [form-type {:keys [username password code]}]
+  [form-type {:keys [username password code consent-missing?]}]
   (cond
     (and (email-forms form-type) (nil? (validate-email (sent-email username))))
     :enter-email
@@ -89,6 +89,9 @@
 
     (and (new-password-forms form-type) (password-weak? password))
     :invalid-password
+
+    (and (= :register form-type) consent-missing?)
+    :accept-consent
 
     :else
     nil))
@@ -105,6 +108,9 @@
 
     (#{:enter-password :invalid-password :invalid-credentials :missing-password} error)
     :password
+
+    (= :accept-consent error)
+    :consent
 
     (#{:login :register} form-type)
     :password
@@ -130,6 +136,23 @@
 
     :else
     :password))
+
+(defn consent-documents
+  "The documents a sign-up has to accept: `:documents` of the `:consent` option, a vector of `{:href :label}` or a fn
+   of the app db returning one. A document without a link is left out; with none left nothing has to be accepted."
+  [consent db]
+  (let [documents
+        (:documents consent)
+
+        listed
+        (if (fn? documents) (documents db) documents)]
+    (filterv #(not (str/blank? (:href %))) listed)))
+
+(defn consent-metadata
+  "An acceptance as Cognito's `ClientMetadata` of the sign-up, for a pre sign-up trigger to record."
+  [{:keys [accepted-at documents]}]
+  {"consent-accepted-at" accepted-at
+   "consent-documents"   (str/join "," (map :href documents))})
 
 (defn pool-region
   "The AWS region of a Cognito user pool id (`eu-west-1_AbC123` -> \"eu-west-1\")."

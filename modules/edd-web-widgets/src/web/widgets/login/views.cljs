@@ -8,8 +8,8 @@
             [web.widgets.login.visibility :as visibility]
             [web.widgets.login.i18n.translate :refer [tr known?]]
             [web.primitives.testing.el-id :as el-id]
-            [web.primitives.components :refer [RawAlert RawButton RawCircularProgress RawDialog
-                                               RawGrid RawIconButton RawLink RawTextField
+            [web.primitives.components :refer [RawAlert RawButton RawCheckboxControl RawCircularProgress
+                                               RawDialog RawGrid RawIconButton RawLink RawTextField
                                                RawTypography]]
             [web.primitives.icons.core :refer [CloseIcon ErrorOutlineIcon TaskAltIcon
                                                VisibilityIcon VisibilityOffIcon]]))
@@ -25,6 +25,15 @@
 
 (def error-id
   (field-id :error))
+
+(def consent-id
+  (field-id :consent))
+
+(def consent-error-id
+  (field-id :consent-error))
+
+(def ^:private error-ids
+  {:consent consent-error-id})
 
 (def ^:private title-id
   (field-id :dialog-title))
@@ -91,7 +100,8 @@
           (some-> (.namedItem (.-elements form) field-name) .-value))]
     {:username (value-of "email")
      :password (value-of "password")
-     :code     (value-of "code")}))
+     :code     (value-of "code")
+     :consent  (some-> (.namedItem (.-elements form) "consent") .-checked)}))
 
 (defn message-text
   [message]
@@ -111,7 +121,7 @@
         linked?
         (and shown?
              (= field (utils/error-field form-type @(rf/subscribe [::subs/error-message]))))]
-    {:aria-describedby (when linked? error-id)
+    {:aria-describedby (when linked? (get error-ids field error-id))
      :aria-invalid     linked?}))
 
 (defn dialog-close-button
@@ -330,6 +340,61 @@
     :else
     nil))
 
+(defn- consent-link
+  [index {:keys [href label]}]
+  [RawLink {:href   href
+            :target "_blank"
+            :rel    "noopener"
+            :el-id  [el :consent-link index]}
+   (or label href)])
+
+(defn consent-label
+  "The sentence that accepts `documents`, each a link that opens in a new tab so what is typed stays."
+  [{:keys [sentence separator last-separator]} documents]
+  (let [[before after]
+        (str/split sentence #"\{documents\}" 2)
+
+        last-index
+        (dec (count documents))
+
+        listed
+        (mapcat (fn [index document]
+                  [(if (= index last-index) last-separator separator)
+                   (consent-link index document)])
+                (range)
+                documents)]
+    (conj (into [:<> before] (rest listed)) after)))
+
+(defn- consent-field
+  [documents]
+  (let [{:keys [aria-invalid] :as aria}
+        (error-aria :consent)]
+    [:<>
+     [RawGrid {:container true :sx {:align-items "center" :flex-wrap "nowrap" :width "100%"}}
+      [RawCheckboxControl {:el-id     [el :consent]
+                           :name      "consent"
+                           :checked   @(rf/subscribe [::subs/consent-checked?])
+                           :disabled  @(rf/subscribe [::subs/loading?])
+                           :on-change #(typed! [::events/consent-change (.. % -target -checked)])
+                           :sx        {:margin-left "-9px"}
+                           :slotProps {:input (assoc aria
+                                                     :aria-required true
+                                                     :data-testid consent-id)}}]
+      [RawTypography {:variant   "body2"
+                      :component "label"
+                      :htmlFor   consent-id}
+       [consent-label {:sentence       (tr :consent :sentence)
+                       :separator      (tr :consent :separator)
+                       :last-separator (tr :consent :last-separator)}
+        documents]]]
+     (when aria-invalid
+       [RawTypography {:variant "caption"
+                       :role    "alert"
+                       :id      consent-error-id
+                       :el-id   [el :consent-error]
+                       :sx      {:display "block" :color "error.main"}}
+        (tr :accept-consent)])]))
+
 (defn- switch-link
   [question link-text form-type]
   [RawGrid {:sx {:text-align "center"}}
@@ -371,7 +436,11 @@
         @(rf/subscribe [::subs/announce])
 
         note
-        @(rf/subscribe [::subs/register-note])]
+        @(rf/subscribe [::subs/register-note])
+
+        consent-documents
+        (when (= :register form-type)
+          @(rf/subscribe [::subs/consent-documents]))]
     [:form {:id          form-id
             :no-validate true
             :on-submit   (fn [event]
@@ -397,7 +466,10 @@
           [RawGrid {}
            (password-checks)]]])
 
-      (when show-error?
+      (when (seq consent-documents)
+        [RawGrid {} [consent-field consent-documents]])
+
+      (when (and show-error? (not= :accept-consent error-message))
         [RawGrid {}
          [RawAlert {:severity "error" :role "alert" :id error-id :el-id [el :error-message]}
           (message-text error-message)]])

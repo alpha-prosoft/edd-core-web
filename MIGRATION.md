@@ -44,7 +44,33 @@ Events, subs, views and effects keep their names. What changes for an app:
 
 New `::init` options: `:remember-email` (true), `:register-note` (none),
 `:translations` (none), `:focus-fallback` (none), `:announce` (none),
-`:retry-delays` (`[1000 3000]`, `[]` for none), `:region` (from the pool id).
+`:retry-delays` (`[1000 3000]`, `[]` for none), `:region` (from the pool id),
+`:consent` (none).
+
+### `:consent`
+
+The sign-up asks to accept documents with a required, unticked checkbox
+(`login-bar--consent`, error `login-bar--consent-error`, links
+`login-bar--consent-link--0`…) and is not sent without it.
+
+```clojure
+(rf/dispatch [::login-events/init
+              {:consent {:documents   (fn [db]
+                                        [{:href (get-in db [:tenant :terms]) :label "terms (AGB)"}
+                                         {:href (get-in db [:tenant :privacy]) :label "privacy policy"}])
+                         :on-accepted (fn [{:keys [email accepted-at documents]}])}}])
+```
+
+- `:documents` is a vector or a fn of the app db. A document without `:href`
+  is left out; with none left there is no checkbox.
+- `:on-accepted` is called once Cognito created the account. The same map
+  stays under `::db/consent-accepted` (`::subs/consent-accepted`) through the
+  confirmation and the first login, until logout or a reload.
+- Cognito's `SignUp` gets it as `ClientMetadata` for a pre sign-up trigger:
+  `consent-accepted-at` (ISO time) and `consent-documents` (the links, comma
+  separated).
+- Texts: `:consent {:sentence :separator :last-separator}` and
+  `:accept-consent` in `:translations`.
 
 ## `:classes` removed
 

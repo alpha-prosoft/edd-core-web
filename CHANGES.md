@@ -2,6 +2,18 @@
 
 ## Changes
 
+**[AP-1151]** Login widget: terms to accept when signing up
+- New init option :consent {:documents [{:href :label}] or (fn [db]),
+  :on-accepted (fn [{:keys [email accepted-at documents]}])}
+- With documents, the sign-up form has a required checkbox naming them
+  as links; the account is not created until it is ticked, and the
+  missing tick is said next to it
+- The acceptance (time and documents) goes to Cognito's SignUp as
+  ClientMetadata, to :on-accepted once the account exists, and stays in
+  ::db/consent-accepted until logout
+- Without :consent the widget is unchanged; :register-note still works
+- Sentence in en, de, ru and ua
+
 **[AP-1144]** Session refresh recovers instead of hanging
 When restoring a session from the stored refresh token could not reach
 Cognito (a network error), nothing happened: the stored session stayed,

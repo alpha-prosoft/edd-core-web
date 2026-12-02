@@ -51,6 +51,10 @@
         :unknown-error          "Something went wrong. Try again in a moment."
         :account-not-confirmed  "This account is not confirmed yet, so its password cannot be reset."
         :confirm-account        "Confirm the account with the code from your email"
+        :consent                {:sentence       "I accept the {documents}."
+                                 :separator      ", the "
+                                 :last-separator " and the "}
+        :accept-consent         "Please accept the terms and the privacy policy to create an account."
         :no-account?            "No account yet?"
         :create-account         "Create an account"
         :have-account?          "Already have an account?"

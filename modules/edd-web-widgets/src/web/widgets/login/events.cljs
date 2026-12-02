@@ -27,9 +27,13 @@
    fn returning an element) gets the focus when the dialog closes and what opened it is gone; `:announce` (a fn of a
    text) speaks the dialog's notices through the app's own live region instead of the dialog's; `:retry-delays`
    (default [1000 3000], [] for none) are the waits before a request that did not reach Cognito is sent again;
-   `:region` is Cognito's region (default: the prefix of the user pool id)."
+   `:region` is Cognito's region (default: the prefix of the user pool id); `:consent` makes the sign-up ask for
+   acceptance of documents: `{:documents [{:href \"/terms\" :label \"terms\"}] :on-accepted (fn [acceptance])}`, where
+   `:documents` may be a fn of the app db and `acceptance` is `{:email :accepted-at :documents}`. It is kept under
+   `::db/consent-accepted` (`::subs/consent-accepted`) until logout and sent to Cognito as the sign-up's
+   `ClientMetadata`."
   [{:keys [db]} [_ {:keys [language-switcher on-logout-hook remember-email register-note translations focus-fallback
-                           announce retry-delays region]
+                           announce retry-delays region consent]
                     :or   {language-switcher false
                            remember-email    true
                            retry-delays      utils/default-retry-delays}}]]
@@ -42,7 +46,8 @@
               ::db/focus-fallback focus-fallback
               ::db/announce announce
               ::db/retry-delays (vec retry-delays)
-              ::db/region region)})
+              ::db/region region
+              ::db/consent consent)})
 
 (rf/reg-event-fx
  ::init
@@ -101,7 +106,8 @@
              ::db/confirmed? false
              ::db/loading? false
              ::db/resending? false
-             ::db/notice nil)))
+             ::db/notice nil
+             ::db/consent-checked? false)))
 
 (rf/reg-event-db
  ::close-dialog
@@ -188,7 +194,9 @@
    (let [on-logout-hook (get-in db [::db/on-logout-hook])]
      (when (some? on-logout-hook)
        (on-logout-hook))
-     {:db (assoc-in db [::edd-db/user] nil)
+     {:db (assoc db
+                 ::edd-db/user nil
+                 ::db/consent-accepted nil)
       :fx [[:amplify-logout]]})))
 
 (rf/reg-event-fx
@@ -247,16 +255,37 @@
  [(rf/inject-cofx ::remembered-email)]
  open-dialog)
 
-(rf/reg-event-db
+(rf/reg-fx
+ ::consent-accepted
+ (fn [[on-accepted acceptance]]
+   (on-accepted acceptance)))
+
+(defn register-succeeded
+  "The account is created. What the sign-up accepted is kept for the app and told to its `:on-accepted`."
+  [{:keys [db]} [_ {:keys [UserConfirmed]}]]
+  (let [acceptance
+        (::db/consent-pending db)
+
+        on-accepted
+        (get-in db [::db/consent :on-accepted])
+
+        signed-up
+        (assoc db
+               ::db/loading? false
+               ::db/consent-pending nil
+               ::db/consent-accepted acceptance)]
+    {:db (if UserConfirmed
+           signed-up
+           (assoc signed-up
+                  ::db/error-message-visible false
+                  ::db/error-message ""
+                  ::db/form-type :confirm-login))
+     :fx [(when (and acceptance on-accepted)
+            [::consent-accepted [on-accepted acceptance]])]}))
+
+(rf/reg-event-fx
  ::register-success
- (fn [db [_ {:keys [UserConfirmed]}]]
-   (if (not UserConfirmed)
-     (assoc db
-            ::db/error-message-visible false
-            ::db/error-message ""
-            ::db/loading? false
-            ::db/form-type :confirm-login)
-     (assoc db ::db/loading? false))))
+ register-succeeded)
 
 (rf/reg-event-db
  ::register-failed
@@ -270,15 +299,71 @@
  (fn [db [_ value]]
    (assoc db ::db/confirmation-code value)))
 
+(defn consent-documents
+  [db]
+  (utils/consent-documents (::db/consent db) db))
+
+(defn consent-missing?
+  [db]
+  (and (boolean (seq (consent-documents db)))
+       (not (::db/consent-checked? db))))
+
+(defn consent-changed
+  [db [_ checked?]]
+  (let [changed
+        (assoc db ::db/consent-checked? (boolean checked?))]
+    (if (= :accept-consent (::db/error-message db))
+      (assoc changed
+             ::db/error-message ""
+             ::db/error-message-visible false)
+      changed)))
+
+(rf/reg-event-db
+ ::consent-change
+ consent-changed)
+
+(rf/reg-cofx
+ ::now
+ (fn [cofx _]
+   (assoc cofx :now (.toISOString (js/Date.)))))
+
+(defn- acceptance
+  [db now]
+  (let [documents
+        (consent-documents db)]
+    (when (seq documents)
+      {:email       (utils/sent-email (::db/username db))
+       :accepted-at now
+       :documents   documents})))
+
+(defn register
+  "Signs up at Cognito, never without the acceptance the app asks for. The acceptance goes along as metadata."
+  [{:keys [db now]} _]
+  (let [accepted
+        (acceptance db now)
+
+        request
+        {:username   (::db/username db)
+         :password   (::db/password db)
+         :on-success [::register-success]
+         :on-failure [::register-failed]}]
+    (if (consent-missing? db)
+      {:db (assoc db
+                  ::db/loading? false
+                  ::db/error-message :accept-consent
+                  ::db/error-message-visible true)}
+      {:db (assoc db
+                  ::db/loading? true
+                  ::db/error-message-visible false
+                  ::db/consent-pending accepted)
+       :fx [[:amplify-register (cognito-request db (if accepted
+                                                     (assoc request :client-metadata (utils/consent-metadata accepted))
+                                                     request))]]})))
+
 (rf/reg-event-fx
  ::do-register
- (fn [{:keys [db]}]
-   {:db (assoc db ::db/loading? true
-               ::db/error-message-visible false)
-    :fx [[:amplify-register (cognito-request db {:username   (::db/username db)
-                                                 :password   (::db/password db)
-                                                 :on-success [::register-success]
-                                                 :on-failure [::register-failed]})]]}))
+ [(rf/inject-cofx ::now)]
+ register)
 
 (rf/reg-event-db
  ::close-error-message
@@ -447,17 +532,19 @@
 (defn submit-form
   "The dialog's form is sent with what its fields hold right now, typed or filled by the browser a moment ago: the
    values are taken, checked, and the step goes out. Nothing goes out while a request is under way."
-  [{:keys [db]} [_ form-type {:keys [username password code]}]]
+  [{:keys [db]} [_ form-type {:keys [username password code consent]}]]
   (let [taken
         (cond-> (update db ::db/submits (fnil inc 0))
           (some? username) (assoc ::db/username username)
           (some? password) (assoc ::db/password password)
-          (some? code)     (assoc ::db/confirmation-code (str/trim code)))
+          (some? code)     (assoc ::db/confirmation-code (str/trim code))
+          (some? consent)  (assoc ::db/consent-checked? consent))
 
         problem
-        (utils/submit-problem form-type {:username (::db/username taken)
-                                         :password (::db/password taken)
-                                         :code     (::db/confirmation-code taken)})]
+        (utils/submit-problem form-type {:username         (::db/username taken)
+                                         :password         (::db/password taken)
+                                         :code             (::db/confirmation-code taken)
+                                         :consent-missing? (consent-missing? taken)})]
     (cond
       (::db/loading? db)
       {}

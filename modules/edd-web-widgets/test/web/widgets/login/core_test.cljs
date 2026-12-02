@@ -213,3 +213,17 @@
                           (is
                            (= [:lost]
                               outcome))))))
+
+(deftest a-sign-up-carries-its-metadata
+  (is
+   (= {"consent-accepted-at" "2026-12-02T10:00:00.000Z"}
+      (:ClientMetadata (core/sign-up-body "client" {:username        " Someone@Example.com "
+                                                    :password        "Passw0rd-x"
+                                                    :client-metadata {"consent-accepted-at" "2026-12-02T10:00:00.000Z"}}))))
+
+  (is
+   (= {:ClientId       "client"
+       :Username       "someone@example.com"
+       :Password       "Passw0rd-x"
+       :UserAttributes [{:Name "email" :Value "someone@example.com"}]}
+      (core/sign-up-body "client" {:username " Someone@Example.com " :password "Passw0rd-x"}))))

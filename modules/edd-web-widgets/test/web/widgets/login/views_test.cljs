@@ -46,3 +46,24 @@
     (is
      (nil?
       (views/notice-to-announce {:announce identity :open? false :notice :code-resent :previous nil})))))
+
+(defn- links
+  [label]
+  (filter #(and (vector? %) (map? (second %)) (:href (second %))) label))
+
+(deftest the-consent-sentence-links-the-documents
+  (let [label
+        (views/consent-label {:sentence "I accept the {documents}." :separator ", the " :last-separator " and the "}
+                             [{:href "/terms" :label "terms (AGB)"}
+                              {:href "/privacy" :label "privacy policy"}])]
+    (testing "each document is a link that opens in a new tab, so the form stays"
+      (is
+       (= [["/terms" "_blank" "noopener" "terms (AGB)"]
+           ["/privacy" "_blank" "noopener" "privacy policy"]]
+          (for [[_ {:keys [href target rel]} text] (links label)]
+            [href target rel text]))))
+
+    (testing "the sentence reads around them"
+      (is
+       (= ["I accept the " " and the " "."]
+          (filter string? label))))))
