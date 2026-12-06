@@ -47,3 +47,105 @@
                                     (.. signal -reason -name)))
 
                                 (done))))))
+
+(defn- answer
+  [status body]
+  #js {:status status
+       :json   #(js/Promise.resolve (clj->js body))})
+
+(defn- with-fetch
+  "Runs `f` with window.fetch answering from `answers` in order (an
+   js/Error rejects like a dropped connection); calls is an atom of the
+   request bodies sent."
+  [answers f]
+  (let [original
+        (.-fetch js/window)
+
+        calls
+        (atom [])
+
+        pending
+        (atom answers)
+
+        restore
+        #(set! (.-fetch js/window) original)]
+    (set! (.-fetch js/window)
+          (fn [_uri options]
+            (swap! calls conj (.-body options))
+            (let [next-answer
+                  (first @pending)]
+              (swap! pending rest)
+              (if (instance? js/Error next-answer)
+                (js/Promise.reject next-answer)
+                (js/Promise.resolve next-answer)))))
+    (f calls restore)))
+
+(def ^:private query-spec
+  {:service :test-svc
+   :query   {:query-id :get-thing}
+   :retry   {:timeout 0}})
+
+(deftest a-dropped-deps-query-is-sent-again
+  (async done
+         (with-fetch [(js/Error. "Failed to fetch") (answer 200 {:result {:x 1}})]
+           (fn [calls restore]
+             (-> (#'client/fetch-query query-spec)
+                 (.then (fn [parsed]
+                          (is
+                           (= {:x 1}
+                              (:result parsed)))
+
+                          (is
+                           (= 2
+                              (count @calls)))
+
+                          (is
+                           (apply = @calls)
+                           "the retry resends the same request id")))
+                 (.catch #(is false (str "the retry must succeed: " (ex-message %))))
+                 (.finally #(do (restore) (done))))))))
+
+(deftest a-5xx-deps-query-is-retried
+  (async done
+         (with-fetch [(answer 503 {:message "Service Unavailable"}) (answer 200 {:result {:x 2}})]
+           (fn [calls restore]
+             (-> (#'client/fetch-query query-spec)
+                 (.then (fn [parsed]
+                          (is
+                           (= {:x 2}
+                              (:result parsed)))
+
+                          (is
+                           (= 2
+                              (count @calls)))))
+                 (.catch #(is false (str "the retry must succeed: " (ex-message %))))
+                 (.finally #(do (restore) (done))))))))
+
+(deftest a-deps-query-that-answered-with-an-error-is-not-retried
+  (async done
+         (with-fetch [(answer 200 {:error {:message "Not allowed"}}) (answer 200 {:result {:x 3}})]
+           (fn [calls restore]
+             (-> (#'client/fetch-query query-spec)
+                 (.then #(is false "an error answer must reject"))
+                 (.catch (fn [e]
+                           (is
+                            (= "Query failed"
+                               (ex-message e)))
+
+                           (is
+                            (= 1
+                               (count @calls)))))
+                 (.finally #(do (restore) (done))))))))
+
+(deftest a-deps-query-gives-up-after-its-attempts
+  (async done
+         (with-fetch (repeat 5 (js/Error. "Failed to fetch"))
+           (fn [calls restore]
+             (-> (#'client/fetch-query (assoc query-spec :retry {:timeout 0 :attempts 1}))
+                 (.then #(is false "it must give up"))
+                 (.catch (fn [_]
+                           (is
+                            (= 2
+                               (count @calls))
+                            "one attempt plus one retry")))
+                 (.finally #(do (restore) (done))))))))

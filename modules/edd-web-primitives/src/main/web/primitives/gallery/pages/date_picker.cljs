@@ -6,15 +6,20 @@
    [web.primitives.inputs.core :refer [EddDatePicker]]))
 
 (defdemo picker [variant props]
-  (let [state (r/atom {:value (:value props)})]
+  (let [state (r/atom {:value (:value props)})
+
+        store!
+        #(swap! state assoc :value %)]
     (fn []
       [:div
        [EddDatePicker
         (merge {:el-id     (page/el :date-picker variant)
                 :label     "Date"
                 :value     (:value @state)
-                :on-change #(swap! state assoc :value %)}
-               (dissoc props :value))]
+                :on-change (if-let [delay-ms (:parent-delay-ms props)]
+                             (fn [value] (js/setTimeout #(store! value) delay-ms))
+                             store!)}
+               (dissoc props :value :parent-delay-ms))]
        [:div {:data-testid (page/testid :date-picker variant :readout)}
         (str "value:" (:value @state))]])))
 
@@ -48,6 +53,9 @@
 
      (example {:id :min-max :title "Min 2021 / max 2025"}
               [picker :min-max {:min-date "2021-01-01" :max-date "2025-12-31"}])
+
+     (example {:id :slow-parent :title "Parent stores the value 300 ms late"}
+              [picker :slow-parent {:parent-delay-ms 300}])
 
      (example {:id :required :title "Required"}
               [picker :required {:required true}])

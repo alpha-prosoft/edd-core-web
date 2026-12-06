@@ -230,6 +230,47 @@
     (parse-iso-date value)
     nil))
 
+(defn shown-picker-value
+  "What the picker shows. While the user edits, MUI's own date stays until the
+   `value` prop catches up with the last value reported to `on-change`: the
+   prop it had before the edit, or an earlier report arriving late, would make
+   MUI reset the sections being typed. A half typed (invalid) date is shown as
+   nil, which MUI treats as unchanged; handing it back the Invalid Date resets
+   the sections (NaN never equals NaN). Any other prop is an outside change."
+  [edit value]
+  (let [{:keys [before reported latest date] :as current}
+        @edit]
+    (cond
+      (nil? current)
+      (controlled-picker-value value)
+
+      (and (contains? current :latest) (= value latest))
+      (do
+        (vreset! edit nil)
+        (controlled-picker-value value))
+
+      (or (= value before) (contains? reported value))
+      (when (and date (not (js/isNaN (.getTime date))))
+        date)
+
+      :else
+      (do
+        (vreset! edit nil)
+        (controlled-picker-value value)))))
+
+(defn- record-edit!
+  [edit value date]
+  (vswap! edit (fn [current]
+                 (assoc (or current {:before value :reported #{}})
+                        :date date))))
+
+(defn- record-report!
+  [edit iso]
+  (vswap! edit (fn [current]
+                 (assoc current
+                        :reported (conj (:reported current) iso)
+                        :latest iso))))
+
 (defn RawDatePicker
   [{:keys [id el-id value label required error helper-text variant
            set-touched set-focused
@@ -241,85 +282,93 @@
            set-touched          (fn [] (print "set-touched"))
            invalid-date-message "Invalid date"}
     :as   props}]
-  (let [component-min-date (or minDate min-date "1900-01-01")
-        component-max-date (or maxDate max-date "2099-12-31")
+  (r/with-let [edit
+               (volatile! nil)]
+    (let [component-min-date (or minDate min-date "1900-01-01")
+          component-max-date (or maxDate max-date "2099-12-31")
 
-        id
-        (or (shared-utils/el-id->string el-id) id)
+          id
+          (or (shared-utils/el-id->string el-id) id)
 
-        picker-props (dissoc props
-                             :allowSameDateSelection
-                             :clear-text
-                             :clearText
-                             :el-id
-                             :error
-                             :helper-text
-                             :id
-                             :invalid?
-                             :invalid-date-message
-                             :label
-                             :mask
-                             :max-date
-                             :maxDate
-                             :min-date
-                             :minDate
-                             :required
-                             :set-focused
-                             :set-touched
-                             :slotProps
-                             :value
-                             :variant)
+          picker-props (dissoc props
+                               :allowSameDateSelection
+                               :clear-text
+                               :clearText
+                               :el-id
+                               :error
+                               :helper-text
+                               :id
+                               :invalid?
+                               :invalid-date-message
+                               :label
+                               :mask
+                               :max-date
+                               :maxDate
+                               :min-date
+                               :minDate
+                               :required
+                               :set-focused
+                               :set-touched
+                               :slotProps
+                               :value
+                               :variant)
 
-        value
-        (controlled-picker-value value)]
+          shown
+          (shown-picker-value edit value)]
 
-    [:> LocalizationProvider
-     {:dateAdapter AdapterDateFns}
-     [:> DesktopDatePicker
-      (merge
-       picker-props
-       {:format     "dd.MM.yyyy"
-        :label      label
-        :clearable  true
-        :localeText {:clearButtonLabel "Clear"}
-
-        :value value
-
-        :minDate
-        (parse-iso-date component-min-date)
-
-        :maxDate
-        (parse-iso-date component-max-date)
-
-        :error error
-
-        :slotProps
+      [:> LocalizationProvider
+       {:dateAdapter AdapterDateFns}
+       [:> DesktopDatePicker
         (merge
-         {:textField
+         picker-props
+         {:format     "dd.MM.yyyy"
+          :label      label
+          :clearable  true
+          :localeText {:clearButtonLabel "Clear"}
+
+          :value shown
+
+          :minDate
+          (parse-iso-date component-min-date)
+
+          :maxDate
+          (parse-iso-date component-max-date)
+
+          :error error
+
+          :slotProps
           (merge
-           {:id          id
-            :helper-text helper-text
-            :variant     variant
-            :required    required
-            :on-blur     #(comp (set-touched) (set-focused false))}
-           (when invalid?
-             {:helper-text invalid-date-message})
-           (get-in props [:slotProps :textField] {}))
-          :openPickerButton   {:id (str id :openPickerButton)}
-          :switchViewButton   {:id (str id :switchViewButton)}
-          :previousIconButton {:id (str id :previousIconButton)}
-          :nextIconButton     {:id (str id :nextIconButton)}}
+           {:textField
+            (merge
+             {:id          id
+              :helper-text helper-text
+              :variant     variant
+              :required    required
+              :on-blur     #(comp (set-touched) (set-focused false))}
+             (when invalid?
+               {:helper-text invalid-date-message})
+             (get-in props [:slotProps :textField] {}))
+            :openPickerButton   {:id (str id :openPickerButton)}
+            :switchViewButton   {:id (str id :switchViewButton)}
+            :previousIconButton {:id (str id :previousIconButton)}
+            :nextIconButton     {:id (str id :nextIconButton)}}
 
-         (dissoc slotProps :textField))
+           (dissoc slotProps :textField))
 
-        :on-close  #(comp (set-touched) (set-focused false))
-        :on-change #(utils/handle-date-picker-date-change
-                     (merge
-                      {:component-min-date component-min-date
-                       :component-max-date component-max-date
-                       :set-focused        set-focused
-                       :date               %}
-                      props))})]]))
+          :on-close  #(comp (set-touched) (set-focused false))
+          :on-change (fn [date]
+                       (record-edit! edit value date)
+                       (utils/handle-date-picker-date-change
+                        (merge
+                         {:component-min-date component-min-date
+                          :component-max-date component-max-date
+                          :set-focused        set-focused
+                          :date               date}
+                         props
+                         {:on-change (fn [iso]
+                                       (record-report! edit iso)
+                                       (when-let [on-change (:on-change props)]
+                                         (on-change iso)))})))})]])))
 
 (declare date-picker-state-id)
 

@@ -2,6 +2,16 @@
 
 ## Changes
 
+**[AP-1159]** Client: ::deps retries a dropped query; date picker keeps a half-typed date
+- ::client/deps resends a query (same request id) when the connection
+  drops or the API answers 5xx, like ::client/call does; an error answer
+  is not retried. Tune per dep with :retry {:attempts :timeout}
+- RawDatePicker keeps showing what is being typed until the parent's
+  :value catches up, so a late or nil value no longer resets the
+  sections (DD.12.YYYY, 15.05.0202)
+- Gallery: date picker whose parent stores the value 300 ms late, with
+  an IT for it
+
 **[AP-1151]** Login widget: terms to accept when signing up
 - New init option :consent {:documents [{:href :label}] or (fn [db]),
   :on-accepted (fn [{:keys [email accepted-at documents]}])}

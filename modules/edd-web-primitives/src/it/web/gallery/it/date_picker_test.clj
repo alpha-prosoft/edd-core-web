@@ -3,6 +3,7 @@
    [clojure.test :refer [deftest is]]
    [testing.pw :refer [step]]
    [web.gallery.it.helpers :as h :refer [with-gallery]]
+   [web.primitives.sdk.core :as sdk]
    [web.primitives.sdk.date-picker :as date-picker]
    [web.primitives.sdk.display :as display]))
 
@@ -23,6 +24,26 @@
               (is
                (= "value:2024-05-15"
                   (display/text (h/readout :date-picker :basic)))))))))
+
+(deftest typing-keeps-value-while-the-parent-stores-it-late
+  (with-gallery
+    (step "open date picker page" #(h/open-page! :date-picker))
+
+    (step "a parent that stores the value late does not wipe what was typed"
+          (fn []
+            (let [dp (h/el :date-picker :slow-parent)]
+
+              (date-picker/type-date! dp "15052024" 150)
+
+              (is
+               (= "15.05.2024"
+                  (date-picker/value dp)))
+
+              (is
+               (= "value:2024-05-15"
+                  (sdk/eventually= "value:2024-05-15"
+                                   #(display/text (h/readout :date-picker :slow-parent))))
+               "the parent ends with the last typed date"))))))
 
 (deftest out-of-range-year-keeps-day-and-month
   (with-gallery

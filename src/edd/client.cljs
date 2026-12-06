@@ -675,18 +675,10 @@
                (into resolved ready-keys)
                (conj batches ready))))))
 
-(defn- fetch-query [{:keys [service] :as props}]
-  (let [body-str
-        (get-body-str props :query)
-
-        uri
-        (get-uri props :query)
-
-        record!
+(defn- send-query
+  [{:keys [service]} uri body-str]
+  (let [record!
         (get-record-call-func)
-
-        record-err!
-        (get-record-call-failure-func)
 
         start-time
         (system-time)]
@@ -696,7 +688,7 @@
                      (.then (fn [body]
                               {:status (.-status r)
                                :body   (js->clj body :keywordize-keys true)})))))
-        (.then (fn [{:keys [body]}]
+        (.then (fn [{:keys [status body]}]
                  (when record!
                    (record! "query"
                             {:took     (.toFixed (- (system-time) start-time) timeout-rounding)
@@ -706,11 +698,46 @@
                  (let [parsed (map-response-body body)]
                    (if (some? (:result parsed))
                      parsed
-                     (throw (ex-info "Query failed" {:response parsed}))))))
-        (.catch (fn [e]
-                  (when record-err!
-                    (record-err! (.toString e) {:request body-str :service service}))
-                  (throw e))))))
+                     (throw (ex-info "Query failed" {:response parsed
+                                                     :retry?   (< 499 status)})))))))))
+
+(defn- retry-query?
+  "Transport failures (dropped connection, timeout) and 5xx answers are worth
+   another attempt; a query that answered with an error is not."
+  [e]
+  (let [data
+        (ex-data e)]
+    (or (nil? data) (:retry? data))))
+
+(defn- fetch-query
+  "Sends one query of a ::deps load; like do-post-with-retry it resends the
+   same request on a transport failure, `:retry {:attempts :timeout}` tunes it."
+  ([{:keys [retry] :as props}]
+   (let [{:keys [attempts] :or {attempts 2}}
+         retry]
+     (fetch-query props attempts (get-body-str props :query))))
+
+  ([{:keys [service retry] :as props} retry-attempts body-str]
+   (let [{:keys [timeout attempts] :or {attempts 2}}
+         retry
+
+         attempt
+         (dec retry-attempts)
+
+         record-err!
+         (get-record-call-failure-func)]
+     (.catch (send-query props (get-uri props :query) body-str)
+             (fn [e]
+               (if (and (retry-query? e) (not (neg? attempt)))
+                 (js/Promise.
+                  (fn [resolve]
+                    (js/setTimeout
+                     #(resolve (fetch-query props attempt body-str))
+                     (or timeout (calculate-default-timeout attempts attempt)))))
+                 (do
+                   (when record-err!
+                     (record-err! (.toString e) {:request body-str :service service}))
+                   (throw e))))))))
 
 (defn- resolve-single-dep [resolved [k {:keys [query] :as spec}]]
   (let [query-map
