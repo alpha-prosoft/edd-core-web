@@ -4,7 +4,7 @@
    [web.primitives.gallery.example :refer-macros [defdemo example]]
    [web.primitives.gallery.page :as page]
    [web.primitives.feedback.core :refer [RawDialog RawSnackbar RawBackdrop RawCircularProgress
-                                         RawLinearProgress RawPopover]]
+                                         RawLinearProgress RawPopover EddLinearProgress]]
    [web.primitives.inputs.core :refer [RawButton]]))
 
 (defdemo dialog []
@@ -104,6 +104,9 @@
               [RawLinearProgress {:el-id   (page/el :feedback :linear-progress)
                                   :variant "determinate"
                                   :value   60}])
+
+     (example {:id :timer-progress :title "Timer progress"}
+              [EddLinearProgress {:time 30}])
 
      (example {:id :popover :title "Popover"}
               [popover])]}))

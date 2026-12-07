@@ -263,7 +263,6 @@
                         :data-testid (els/crop-cancel entry)}
              (t :crop-cancel)]
             [:> Button {:variant "contained"
-                        :color "primary"
                         :on-click do-confirm
                         :data-testid (els/crop-apply entry)}
              (t :crop-apply)]]]))})))

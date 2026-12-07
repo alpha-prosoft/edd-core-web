@@ -8,13 +8,15 @@ calls to edd services.
 Needs a JVM, the Clojure CLI and Node.js.
 
 ```sh
-clojure -Sdeps '{:deps {com.alpha-prosoft/edd-core-web {:mvn/version "2.277.0"}}}' \
+clojure -Sdeps '{:deps {com.alpha-prosoft/edd-core-web {:mvn/version "2.278.0"}}}' \
   -M -m edd.bootstrap create-project my-app my-app
 cd my-app
 clojure -M:shadow-cljs:dev:test:run
 ```
 
-The arguments are the target directory and the project name. The app runs on
+The arguments are the target directory and the project name. The project
+starts with an empty MUI theme in `src/my_app/theme.cljs`; add `--theme` to
+start with the edd look instead. The app runs on
 https://my-app.local.localdevhub.com:3000; its TLS certificate is downloaded
 to `ext/` on first start. `clojure -M:format fix` formats the code and
 `clojure -X:clean` removes build output.

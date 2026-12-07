@@ -3,7 +3,7 @@
    [reagent.core :as r]
    [web.primitives.gallery.example :refer-macros [defdemo example]]
    [web.primitives.gallery.page :as page]
-   [web.primitives.inputs.core :refer [RawButton]]
+   [web.primitives.inputs.core :refer [RawButton RawChoiceButton]]
    [web.primitives.testing.el-id :refer [el-id]]
    [web.primitives.gallery.pages.button-elements :as e]))
 
@@ -50,4 +50,7 @@
 
      (example {:id :disabled :title "Disabled"}
               [RawButton {:el-id e/disabled :variant "contained" :disabled true}
-               "Disabled"])]}))
+               "Disabled"])
+
+     (example {:id :choice :title "Choice button"}
+              [RawChoiceButton {:el-id (e/variant :choice) :label "Choice"}])]}))

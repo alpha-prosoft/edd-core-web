@@ -59,6 +59,14 @@
    {:name :read-only-with-underline :type "boolean" :default "false" :doc "Read only, keeps underline."}
    {:name :el-id                    :type "keyword | string" :default "—" :doc "Stable id for tests."}])
 
+(defn- read-only-form [variant props]
+  [RawFormSelect (merge {:el-id       (page/el :select variant)
+                         :input-label "Group"
+                         :value       "A"
+                         :children    [(r/as-element
+                                        (RawMenuItem {:key "A" :value "A"} "A"))]}
+                        props)])
+
 (defn register! []
   (page/register!
    {:id    :select
@@ -74,4 +82,10 @@
               [labelled])
 
      (example {:id :form :title "Form select"}
-              [form])]}))
+              [form])
+
+     (example {:id :form-read-only :title "Form select read only"}
+              [read-only-form :form-read-only {:read-only true}])
+
+     (example {:id :form-read-only-underline :title "Form select read only with underline"}
+              [read-only-form :form-read-only-underline {:read-only-with-underline true}])]}))

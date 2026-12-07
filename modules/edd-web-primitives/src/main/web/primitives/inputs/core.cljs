@@ -19,6 +19,7 @@
             ["@mui/material/InputLabel" :default InputLabel]
             ["@mui/material/FormHelperText" :default FormHelperText]
             ["@mui/material/Slider" :default Slider]
+            ["@mui/material/styles" :refer [useTheme]]
 
             ["@mui/x-date-pickers/AdapterDateFns" :refer [AdapterDateFns]]
             ["@mui/x-date-pickers" :refer [LocalizationProvider DesktopDatePicker MobileTimePicker]]
@@ -35,7 +36,37 @@
 
             [cljs.pprint :as pprint]))
 
-(def read-only-underline {:border-bottom "1px solid #00000042"})
+(def ^:private underline-class "EddInput-underline")
+
+(def ^:private negative-class "EddInput-negative")
+
+(defn- input-class-name [{:keys [read-only-with-underline read-only-with-red-number-color]}]
+  (let [class-names
+        (cond-> []
+          read-only-with-underline        (conj underline-class)
+          read-only-with-red-number-color (conj negative-class))]
+    (when (seq class-names)
+      (string/join " " class-names))))
+
+(def ^:private two-value-switch
+  (shared-utils/edd-styled Switch "EddTwoValueSwitch"))
+
+(def ^:private choice-button
+  (shared-utils/edd-styled Button "EddChoiceButton"))
+
+(defn- with-themed-variant [props ^js theme]
+  (let [themed-variant
+        (gobj/getValueByKeys theme "components" "MuiPickersTextField" "defaultProps" "variant")
+
+        variant-path
+        [:slotProps :textField :variant]]
+    (if (and (some? themed-variant)
+             (nil? (get-in props variant-path)))
+      (assoc-in props variant-path themed-variant)
+      props)))
+
+(defn- themed-picker [{:keys [picker props]}]
+  [:> picker (with-themed-variant props (useTheme))])
 
 (defn RawTextField
   [{:keys [prefix suffix read-only read-only-with-underline input-props InputProps FormHelperTextProps]
@@ -48,14 +79,9 @@
                                  (:input base-slot-props)
                                  input-props
                                  InputProps
-                                 (when read-only
-                                   {:disableUnderline true
-                                    :readOnly         true})
-
-                                 (when read-only-with-underline
-                                   {:disableUnderline true
-                                    :readOnly         true
-                                    :sx               read-only-underline})
+                                 (when (or read-only read-only-with-underline)
+                                   {:readOnly  true
+                                    :className (input-class-name props)})
 
                                  (when (some? prefix)
                                    {:startAdornment (r/as-element
@@ -65,7 +91,7 @@
                                    {:endAdornment (r/as-element
                                                    [:> InputAdornment {:position "end"} suffix])}))]
     [utils/adapted-text-field
-     (merge {:full-width true :color "primary" :variant "standard"}
+     (merge {:full-width true}
             (shared-utils/with-el-id-as-id
               (dissoc props :transform-func :read-only-with-underline :input-props :InputProps :FormHelperTextProps))
             {:slotProps (merge
@@ -90,20 +116,17 @@
        [:> FormControlLabel
         {:control
          (r/as-element
-          [:> Switch (merge
-                      (utils/clean-switch-props (shared-utils/with-el-id-as-id props))
-                      {:color      "secondary"
-                       :class-name :Switch-With-Two-Values
-                       :checked    (= right-value value)
-                       :on-change  #(utils/handle-switcher-change
-                                     {:left-value  left-value
-                                      :right-value right-value
-                                      :value       value
-                                      :callback    (get props :on-change
-                                                        (fn [] (println "BLL")))})})])
+          [:> two-value-switch (merge
+                                (utils/clean-switch-props (shared-utils/with-el-id-as-id props))
+                                {:checked   (= right-value value)
+                                 :on-change #(utils/handle-switcher-change
+                                              {:left-value  left-value
+                                               :right-value right-value
+                                               :value       value
+                                               :callback    (get props :on-change
+                                                                 (fn [] (println "BLL")))})})])
          :label           left-label
-         :style           {:marginLeft  "4px"
-                           :marginRight "-4px"}
+         :className       "EddTwoValueSwitch-label"
          :disabled        disabled
          :label-placement "start"}])
       :label           right-label
@@ -123,9 +146,8 @@
     (switch-with-two-values props)
 
     [:> FormControlLabel
-     {:control         (r/as-element [:> Switch (merge {:color "primary"} (utils/clean-switch-props (shared-utils/with-el-id-as-id props)))])
+     {:control         (r/as-element [:> Switch (utils/clean-switch-props (shared-utils/with-el-id-as-id props))])
       :label           label
-      :sx              {:margin-right "-4px"}
       :disabled        disabled
       :label-placement label-placement}]))
 
@@ -135,9 +157,8 @@
     {:value option :label option}))
 
 (defn RawSelect
-  [{:keys [id options value on-change variant]
-    :or   {id        ::simple-select
-           variant   "standard"}
+  [{:keys [id options value on-change]
+    :or   {id ::simple-select}
     :as   props}]
   (let [options
         (map select-option options)
@@ -147,7 +168,6 @@
     [:> Select
      (merge
       {:id           id
-       :variant      variant
        :value        (or value default)
        :defaultValue default
        :children     (for [{option-value :value label :label} options]
@@ -172,49 +192,28 @@
        :no-validate true
        :full-width  true}
       (dissoc props :id :input-label :render-value :on-change :value :children :helper-text :read-only-with-underline :read-only)
-      (when (or read-only read-only-underline)
+      (when (or read-only read-only-with-underline)
         {:read-only true}))
      [:> InputLabel
-      {:class-name :form-select-input-label
-       :required   required?}
+      {:id       (str id "-label")
+       :required required?}
       input-label]
      [:> Select
       (merge
        {:id         (str id "-select")
-        :variant    "standard"
-        :inputProps (merge
-                     {:hidden true}
-                     (when (or read-only read-only-with-underline)
-                       {:aria-readonly true
-                        :readOnly      true
-                        :IconComponent ""
-                        :sx            {"&:focus" {:background-color "#fff0"}}}))}
-       (when read-only
-         {:sx {"&.Mui-focused:after" {:border-bottom "none"}
-               "&.MuiInput-root"     {"&:after"        {:border-bottom "none!important"}
-                                      "&:before"       {:border-bottom "none"}
-                                      "&:hover:before" {:border-bottom "none"}}}})
-       (when read-only-with-underline
-         {:sx {"&.Mui-focused:after" {:border-bottom "1px solid #0000006b"}
-               "&.MuiInput-root"     {"&:after"        {:border-bottom "none!important"}
-                                      "&:hover:before" {:border-bottom "1px solid #0000006b"}}}})
+        :labelId    (str id "-label")
+        :label      input-label
+        :readOnly   (or read-only read-only-with-underline)
+        :className  (input-class-name props)
+        :inputProps {:hidden true}}
        (dissoc props :id :input-label :full-width :required :disabled :helper-text :read-only-with-underline :read-only))]
      (when helper-text
-       [:> FormHelperText {:sx {:margin-left 0}} helper-text])]))
+       [:> FormHelperText helper-text])]))
 
-; ChoiceButton will be replaced with material Chip.
 (defn RawChoiceButton
   [props]
-  [:> Button
-   (merge
-    {:style   {:font-size      "14px"
-               :width          "112px"
-               :height         "32px"
-               :border-radius  "16px"
-               :text-transform "none"
-               :box-shadow     "none"}
-     :variant "contained"}
-    (shared-utils/with-el-id-as-testid props))
+  [:> choice-button
+   (shared-utils/with-el-id-as-testid props)
    (:label props)])
 
 (defn parse-iso-date [value]
@@ -278,7 +277,6 @@
            minDate maxDate min-date max-date slotProps]
     :or   {id                   ::date-picker
            required             false
-           variant              "standard"
            set-touched          (fn [] (print "set-touched"))
            invalid-date-message "Invalid date"}
     :as   props}]
@@ -318,57 +316,60 @@
 
       [:> LocalizationProvider
        {:dateAdapter AdapterDateFns}
-       [:> DesktopDatePicker
-        (merge
-         picker-props
-         {:format     "dd.MM.yyyy"
-          :label      label
-          :clearable  true
-          :localeText {:clearButtonLabel "Clear"}
+       [:f> themed-picker
+        {:picker DesktopDatePicker
+         :props
+         (merge
+          picker-props
+          {:format     "dd.MM.yyyy"
+           :label      label
+           :clearable  true
+           :localeText {:clearButtonLabel "Clear"}
 
-          :value shown
+           :value shown
 
-          :minDate
-          (parse-iso-date component-min-date)
+           :minDate
+           (parse-iso-date component-min-date)
 
-          :maxDate
-          (parse-iso-date component-max-date)
+           :maxDate
+           (parse-iso-date component-max-date)
 
-          :error error
+           :error error
 
-          :slotProps
-          (merge
-           {:textField
-            (merge
-             {:id          id
-              :helper-text helper-text
-              :variant     variant
-              :required    required
-              :on-blur     #(comp (set-touched) (set-focused false))}
-             (when invalid?
-               {:helper-text invalid-date-message})
-             (get-in props [:slotProps :textField] {}))
-            :openPickerButton   {:id (str id :openPickerButton)}
-            :switchViewButton   {:id (str id :switchViewButton)}
-            :previousIconButton {:id (str id :previousIconButton)}
-            :nextIconButton     {:id (str id :nextIconButton)}}
+           :slotProps
+           (merge
+            {:textField
+             (merge
+              {:id          id
+               :helper-text helper-text
+               :required    required
+               :on-blur     #(comp (set-touched) (set-focused false))}
+              (when (some? variant)
+                {:variant variant})
+              (when invalid?
+                {:helper-text invalid-date-message})
+              (get-in props [:slotProps :textField] {}))
+             :openPickerButton   {:id (str id :openPickerButton)}
+             :switchViewButton   {:id (str id :switchViewButton)}
+             :previousIconButton {:id (str id :previousIconButton)}
+             :nextIconButton     {:id (str id :nextIconButton)}}
 
-           (dissoc slotProps :textField))
+            (dissoc slotProps :textField))
 
-          :on-close  #(comp (set-touched) (set-focused false))
-          :on-change (fn [date]
-                       (record-edit! edit value date)
-                       (utils/handle-date-picker-date-change
-                        (merge
-                         {:component-min-date component-min-date
-                          :component-max-date component-max-date
-                          :set-focused        set-focused
-                          :date               date}
-                         props
-                         {:on-change (fn [iso]
-                                       (record-report! edit iso)
-                                       (when-let [on-change (:on-change props)]
-                                         (on-change iso)))})))})]])))
+           :on-close  #(comp (set-touched) (set-focused false))
+           :on-change (fn [date]
+                        (record-edit! edit value date)
+                        (utils/handle-date-picker-date-change
+                         (merge
+                          {:component-min-date component-min-date
+                           :component-max-date component-max-date
+                           :set-focused        set-focused
+                           :date               date}
+                          props
+                          {:on-change (fn [iso]
+                                        (record-report! edit iso)
+                                        (when-let [on-change (:on-change props)]
+                                          (on-change iso)))})))})}]])))
 
 (declare date-picker-state-id)
 
@@ -438,18 +439,18 @@
 
         text-field-props
         (merge {:id        id
-                :variant   "standard"
                 :fullWidth true}
                (:textField slotProps))]
     [:> LocalizationProvider
      {:dateAdapter AdapterDateFns}
-     [:> MobileTimePicker
-      (merge
-       {:ampm   false
-        :format "HH:mm"
-        :views  ["hours" "minutes"]}
-       (dissoc props :id :el-id :slotProps)
-       {:slotProps (assoc slotProps :textField text-field-props)})]]))
+     [:f> themed-picker
+      {:picker MobileTimePicker
+       :props  (merge
+                {:ampm   false
+                 :format "HH:mm"
+                 :views  ["hours" "minutes"]}
+                (dissoc props :id :el-id :slotProps)
+                {:slotProps (assoc slotProps :textField text-field-props)})}]]))
 
 (defn RawButton
   [{:keys [component href nativeButton] :as props} inner-text]
@@ -464,14 +465,13 @@
 (defn RawFab
   ([props icon]
    [:> Zoom {:in true :timeout 300}
-    [:> Fab (merge {:color "primary"} (shared-utils/with-el-id-as-testid props)) icon]])
+    [:> Fab (shared-utils/with-el-id-as-testid props) icon]])
 
   ([props icon inner-text]
    [:> Zoom {:in true :timeout 300}
     [:> Fab (merge
-             {:color   "primary"
-              :variant "extended"}
-             (shared-utils/with-el-id-as-testid props)) icon [RawGrid {:style {:margin-left 5}} inner-text]]]))
+             {:variant "extended"}
+             (shared-utils/with-el-id-as-testid props)) icon inner-text]]))
 
 (defn- icon-has-props? [icon]
   (let [props-index
@@ -520,11 +520,8 @@
     :or   {label-placement "end" disabled false label ""} :as props}]
   [:> FormControlLabel
    {:control         (r/as-element
-                      [:> Checkbox (merge {:color "secondary"}
-                                          (shared-utils/with-el-id-as-id
-                                            (-> props
-                                                (dissoc :label-placement)
-                                                (dissoc :on-change))))])
+                      [:> Checkbox (shared-utils/with-el-id-as-id
+                                     (dissoc props :label-placement :on-change))])
 
     :on-change       on-change
     :label           label
@@ -532,10 +529,10 @@
     :label-placement label-placement}])
 
 (defn RawCheckboxControl [props]
-  [:> Checkbox (merge {:color "secondary"} (shared-utils/with-el-id-as-id props))])
+  [:> Checkbox (shared-utils/with-el-id-as-id props)])
 
 (defn RawRadio [props]
-  [:> Radio (merge {:color "secondary"} (shared-utils/with-el-id-as-id props))])
+  [:> Radio (shared-utils/with-el-id-as-id props)])
 
 (defn RawRadioGroup
   [{:keys [label children row]
@@ -554,7 +551,7 @@
     (for [item children]
       [:> FormControlLabel
        (merge
-        {:control (r/as-element [:> Radio (merge {:color "secondary"})])}
+        {:control (r/as-element [:> Radio])}
         item)]))])
 
 (defn RawNumberField
@@ -568,23 +565,15 @@
     :as   props}]
   (let [contains-comma-or-letter? (some? (re-matches #".*[A-Za-z\,].*" (str default-value)))
         formatting-func (get props :formatting-func)
-        style (cond-> {}
-                read-only-with-underline (merge read-only-underline)
-                read-only-with-red-number-color (merge {:color "red"}))
         base-slot-props (:slotProps props)
         extra-input-slot-props (when
                                 (or (some? (or prefix suffix)) read-only read-only-with-underline read-only-with-red-number-color)
                                  (merge
                                   {}
-                                  (when read-only
-                                    {:disableUnderline true
-                                     :readOnly         true})
+                                  (when (or read-only read-only-with-underline)
+                                    {:readOnly true})
 
-                                  {:style style}
-
-                                  (when read-only-with-underline
-                                    {:disableUnderline true
-                                     :readOnly         true})
+                                  {:className (input-class-name props)}
 
                                   (when (some? prefix)
                                     {:startAdornment (r/as-element
@@ -603,8 +592,6 @@
     [utils/adapted-text-field
      (merge
       {:full-width true
-       :color      "primary"
-       :variant    "standard"
        :autoFocus  auto-focus}
       (shared-utils/with-el-id-as-id
         (dissoc props :formatting-func :read-only-with-underline :read-only-with-red-number-color))
@@ -634,14 +621,9 @@
         merged-input-slot-props (merge
                                  {}
                                  (:input base-slot-props)
-                                 (when read-only
-                                   {:disableUnderline true
-                                    :readOnly         true})
-
-                                 (when read-only-with-underline
-                                   {:disableUnderline true
-                                    :readOnly         true
-                                    :style            read-only-underline})
+                                 (when (or read-only read-only-with-underline)
+                                   {:readOnly  true
+                                    :className (input-class-name props)})
 
                                  (when (some? prefix)
                                    {:startAdornment (r/as-element
@@ -650,7 +632,7 @@
                                  {:endAdornment (r/as-element
                                                  [:> InputAdornment {:position "end"} suffix])})]
     [utils/adapted-text-field
-     (merge {:full-width true :color "primary" :variant "standard" :autoFocus auto-focus}
+     (merge {:full-width true :autoFocus auto-focus}
             (shared-utils/with-el-id-as-id
               (dissoc props :transform-func :read-only-with-underline))
             {:slotProps {:input merged-input-slot-props}}

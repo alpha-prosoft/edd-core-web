@@ -30,11 +30,12 @@
             :size 12
             :sx        {:position "relative"}}
    [RawGrid {:size 12
-             :sx                      {:border     "solid 1px #dadada"
-                                       :min-height "2rem"
-                                       :padding    "1rem"
-                                       :display    "block"
-                                       :overflow   "hidden"}
+             :sx                      {:border      "solid 1px"
+                                       :borderColor "divider"
+                                       :min-height  "2rem"
+                                       :padding     "1rem"
+                                       :display     "block"
+                                       :overflow    "hidden"}
              :class-name              "sun-editor-editable"}
     (reagent.core/create-element
      "div"
@@ -333,6 +334,12 @@
 
     [:textarea {:ref el-ref}]))
 
+(def ^:private save-button
+  (utils/edd-styled Button "EddTextEditorSaveButton"))
+
+(def ^:private discard-button
+  (utils/edd-styled Button "EddTextEditorDiscardButton"))
+
 (defn- edit-mode [{:keys [on-change editor-scope-id] :as props} set-read-only-mode]
   (let [sun-editor-props (-> props
                              (assoc :on-paste (fn [event clean-data] (handle-on-paste event clean-data props))
@@ -352,20 +359,18 @@
       (assoc sun-editor-props :setOptions (deep-merge sun-editor-default-options (:setOptions sun-editor-props)))]
      [RawGrid {:container true
                :size      12
-               :sx        {:border          "solid 1px #dadada"
+               :sx        {:border          "solid 1px"
+                           :borderColor     "divider"
                            :border-top      "none"
                            :justify-content "flex-end"}}
       (when (contains? props :on-save)
         [RawGrid {:sx {:padding "1rem"}}
-         [:> Button (merge
-                     {:variant  "outlined"
-                      :on-click (handle-on-save props set-read-only-mode)
-                      :sx       {:height "2rem"}}
-                     (when (:id props) {:id (str "save-button-" (:id props))})) "Save"]
-         [:> Button (merge
-                     {:on-click set-read-only-mode
-                      :sx       {:height "2rem"}}
-                     (when (:id props) {:id (str "discard-button-" (:id props))})) "Discard"]])]]))
+         [:> save-button (merge
+                          {:on-click (handle-on-save props set-read-only-mode)}
+                          (when (:id props) {:id (str "save-button-" (:id props))})) "Save"]
+         [:> discard-button (merge
+                             {:on-click set-read-only-mode}
+                             (when (:id props) {:id (str "discard-button-" (:id props))})) "Discard"]])]]))
 
 (defn RawTextEditor
   [{:keys [editor-mode set-read-only-mode set-edit-mode disable el-id id]

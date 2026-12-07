@@ -1,5 +1,56 @@
 # Migration
 
+## Theme
+
+edd-web-primitives no longer styles itself. A component passes `variant`,
+`color`, `size` or `elevation` only when its caller does; everything else
+comes from the MUI theme:
+
+```
+MUI defaults → edd-base (behaviour only) → edd look | your look
+```
+
+`web.primitives.styles/theme` is the edd look, as before; an app that passes
+it looks the same. What changes:
+
+- No `:theme` and `{}` stay plain MUI.
+- A theme map is a look of its own, merged onto
+  `web.primitives.styles.edd-base` and not onto the edd look. To change the
+  edd look in places:
+
+  ```clojure
+  (:require [web.primitives.styles :as styles]
+            [web.primitives.utils.merge :refer [deep-merge]])
+
+  (core/init
+   {...
+    :theme (deep-merge styles/theme {:palette {:primary {:main "#1976d2"}}})})
+  ```
+
+- A look of your own sets what the edd look sets, e.g.
+  `{:components {:MuiTextField {:defaultProps {:variant "outlined"}}}}`.
+  `web.primitives.styles.edd-default` shows every key.
+- A primitive rendered outside a `RawThemeProvider` gets MUI defaults.
+- `RawThemeProvider` also takes a `createTheme` result and forwards its other
+  props (`defaultMode`, ...) to MUI.
+- Classes: `form-select-input-label` and `Switch-With-Two-Values` are gone.
+  Read-only inputs carry `EddInput-underline` / `EddInput-negative`, the inner
+  label of a two-value switch `EddTwoValueSwitch-label`.
+- Theme keys for edd components, each with `:defaultProps` and
+  `:styleOverrides {:root ...}`: `EddTwoValueSwitch`, `EddChoiceButton`,
+  `EddTimerProgress`, `EddAccordion`, `EddTextEditorSaveButton`,
+  `EddTextEditorDiscardButton`, `EddPageFrameAppBar`.
+- The page frames render `EddPageFrameAppBar`; the Fab, the choice button, the
+  accordion and the editor's buttons no longer force colour, variant,
+  elevation or size.
+- The error pages and the upload area take their colours from the theme.
+- `:accent-palette` and `:z-index` are gone from the theme; neither MUI nor
+  edd-core-web read them.
+  The palette has `grid.*` and `chart.categorical1..11` for data widgets.
+- Icons drawn by primitives use `currentColor`.
+- A red read-only number is `error.main` of the theme (was `red`).
+- MUI 9.6.0, lab 9.0.0-beta.11, x-date-pickers and x-tree-view 9.19.0.
+
 ## Login widget
 
 Events, subs, views and effects keep their names. What changes for an app:

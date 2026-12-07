@@ -63,6 +63,9 @@
   (let [passed-time (if (> time-left time) time (- time time-left))]
     (/ (* passed-time 100) time)))
 
+(def ^:private timer-progress
+  (utils/edd-styled LinearProgress "EddTimerProgress"))
+
 (declare time-left)
 (declare timer)
 
@@ -71,6 +74,5 @@
                timer (js/setInterval #(swap! time-left dec) 100)]
     (let [progress (calculate-progress (* 10 time) @time-left)]
       (when (= progress 100) (js/clearInterval timer))
-      [:> LinearProgress {:variant "determinate"
-                          :color   "secondary"
+      [:> timer-progress {:variant "determinate"
                           :value   progress}])))

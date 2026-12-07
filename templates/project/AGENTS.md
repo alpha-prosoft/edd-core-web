@@ -48,8 +48,14 @@ is already running; read its output for build errors instead.
   translation, `folder` pictures kept by a storage service, `lineage`
   history of a thing) before MUI directly. Use MUI (`[:> Component ...]`) only for
   what primitives don't wrap.
-- Style with theme tokens (`"primary.main"`, `"text.secondary"`) and the
-  `:theme` passed to `init`; never hex colors or ad-hoc sizes. Add a token to
+- Primitives carry no look of their own; `projectname.theme/theme` decides it
+  for them and for plain MUI components alike. It is an MUI theme map:
+  palette, typography, and per component `:defaultProps` (variant, color,
+  size) and `:styleOverrides`. `{}` is plain MUI. It is merged onto
+  `web.primitives.styles.edd-base`, which holds behaviour only.
+  `web.primitives.styles.edd-default` is a complete look to read from.
+- Style with theme tokens (`"primary.main"`, `"text.secondary"`); never hex
+  colors, ad-hoc sizes or a hard-coded `:variant`/`:color` on an input. Change
   the theme instead of inlining a style.
 
 ## Element ids (el-id)

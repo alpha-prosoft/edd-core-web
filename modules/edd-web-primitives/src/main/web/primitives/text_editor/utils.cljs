@@ -1,13 +1,8 @@
 (ns web.primitives.text-editor.utils
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str]
+            [web.primitives.utils.merge :as merge]))
 
-(defn deep-merge
-  [& maps]
-  (apply merge-with (fn [left right]
-                      (if (and (map? left) (map? right))
-                        (deep-merge left right)
-                        right))
-         maps))
+(def deep-merge merge/deep-merge)
 
 (def sun-editor-font-size-list
   [8 10 12 13 14 15 16 18 20 22 26 28 36 48 72])

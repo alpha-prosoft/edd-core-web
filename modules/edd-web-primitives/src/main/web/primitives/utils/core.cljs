@@ -1,6 +1,7 @@
 (ns web.primitives.utils.core
   (:require
    [web.primitives.utils :as utils]
+   [web.primitives.styles :as styles]
    ["@mui/material/Zoom" :default Zoom]
    ["@mui/material/Slide" :default Slide]
    ["@mui/material/Collapse" :default Collapse]
@@ -33,7 +34,19 @@
 (defn RawGlobalStyles [props]
   [:> GlobalStyles props])
 
-(defn RawThemeProvider [{:keys [theme]} & children]
+(def ^:private create-theme
+  (memoize
+   (fn [theme]
+     (createTheme (clj->js theme)))))
+
+(defn- resolve-theme [theme]
+  (if (or (nil? theme) (map? theme))
+    (create-theme (styles/with-base theme))
+    theme))
+
+(defn RawThemeProvider [{:keys [theme] :as props} & children]
   (into
-   [:> ThemeProvider {:theme (createTheme (clj->js theme))}]
+   [:> ThemeProvider (merge
+                      (dissoc props :theme)
+                      {:theme (resolve-theme theme)})]
    children))

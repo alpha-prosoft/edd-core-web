@@ -3,10 +3,23 @@
    [web.primitives.styles :as styles]
    [web.primitives.testing.el-id :as el-id]
    ["@mui/material/CssBaseline" :default CssBaseline]
-   ["@mui/material/styles" :refer [ThemeProvider createTheme]]))
+   ["@mui/material/styles" :refer [ThemeProvider createTheme styled useThemeProps]]
+   ["react" :as react]))
+
+(defn edd-styled [component name]
+  (let [styler
+        (styled component #js {:name name :slot "Root"})
+
+        styled-component
+        (styler #js {})]
+    (fn [props]
+      (react/createElement styled-component (useThemeProps #js {:props props :name name})))))
+
+(def ^:private default-theme
+  (delay (createTheme (clj->js styles/theme))))
 
 (defn apply-stiles [component]
-  [:> ThemeProvider {:theme (createTheme (clj->js styles/theme))}
+  [:> ThemeProvider {:theme @default-theme}
    [:> CssBaseline]
    component])
 

@@ -1,0 +1,9 @@
+(ns projectname.theme
+  (:require [web.primitives.styles :as styles]
+            [web.primitives.utils.merge :refer [deep-merge]]))
+
+(def tweaks
+  {})
+
+(def theme
+  (deep-merge styles/theme tweaks))

@@ -51,57 +51,94 @@
     (catch CharacterCodingException _
       nil)))
 
+(defn- make-executable
+  [file]
+  (let [perms
+        (HashSet. [PosixFilePermission/OWNER_READ
+                   PosixFilePermission/OWNER_WRITE
+                   PosixFilePermission/OWNER_EXECUTE
+                   PosixFilePermission/GROUP_READ
+                   PosixFilePermission/GROUP_EXECUTE
+                   PosixFilePermission/OTHERS_READ
+                   PosixFilePermission/OTHERS_EXECUTE])]
+    (Files/setPosixFilePermissions (.toPath file) perms)))
+
+(defn- extract-entry
+  [name bytes content-filter]
+  (let [text
+        (decode-utf8 bytes)
+
+        file
+        (io/file name)]
+    (log/info "Extracting: " name)
+    (when-let [dir (.getParentFile file)]
+      (log/info "Creating dir: " (.getPath dir))
+      (.mkdirs dir))
+    (if text
+      (spit name (content-filter name text))
+      (io/copy bytes file))
+    (when (string/ends-with? name ".sh")
+      (log/info "Making executable")
+      (make-executable file))))
+
 (defn unzip
   [& [{:keys [target
               zip-file
+              keep-entry?
               name-filter
               content-filter]
        :or {zip-file default-zip-name
+            keep-entry? (constantly true)
             name-filter (fn [%] %)
             content-filter (fn [_name content] content)}}]]
   (with-open [zip (ZipInputStream. (io/input-stream
                                     (io/resource zip-file)))]
     (loop [entry (.getNextEntry zip)]
-      (let [name (-> (str target "/" (.getName entry))
-                     name-filter)
-            bytes (read-bytes zip)
-            text (decode-utf8 bytes)
-            file (io/file name)]
-        (log/info "Extracting: " name)
-        (when-let [dir (.getParentFile file)]
-          (log/info "Creating dir: " (.getPath dir))
-          (.mkdirs dir))
-        (if text
-          (spit name (content-filter name text))
-          (io/copy bytes file))
-        (when (string/ends-with? name ".sh")
-          (log/info "Making executable")
-          (let [perms (HashSet.)]
-            (.add perms PosixFilePermission/OWNER_READ)
-            (.add perms PosixFilePermission/OWNER_WRITE)
-            (.add perms PosixFilePermission/OWNER_EXECUTE)
-            (.add perms PosixFilePermission/GROUP_READ)
-            (.add perms PosixFilePermission/GROUP_EXECUTE)
-            (.add perms PosixFilePermission/OTHERS_READ)
-            (.add perms PosixFilePermission/OTHERS_EXECUTE)
-            (Files/setPosixFilePermissions (.toPath file)
-                                           perms)))
-        (when-let [next (.getNextEntry zip)]
-          (recur next))))))
+      (when (keep-entry? (.getName entry))
+        (extract-entry (name-filter (str target "/" (.getName entry)))
+                       (read-bytes zip)
+                       content-filter))
+      (when-let [next (.getNextEntry zip)]
+        (recur next)))))
+
+(def plain-theme-entry "src/projectname/theme.cljs")
+(def edd-theme-suffix ".edd")
+(def edd-theme-entry (str plain-theme-entry edd-theme-suffix))
+
+(defn kept-entry?
+  [edd-theme? entry]
+  (let [left-out
+        (if edd-theme? plain-theme-entry edd-theme-entry)]
+    (not= left-out entry)))
+
+(defn project-file-name
+  [ns-name name]
+  (let [without-suffix
+        (if (string/ends-with? name edd-theme-suffix)
+          (subs name 0 (- (count name) (count edd-theme-suffix)))
+          name)]
+    (string/replace without-suffix #"projectname" ns-name)))
 
 (defn -main
   [& args]
-  (let [action (first args)
-        project-name (last args)
-        ns-name (string/replace project-name
-                                #"-"
-                                "_")]
+  (let [options
+        (set (filter #(string/starts-with? % "--") args))
+
+        arguments
+        (remove options args)
+
+        action
+        (first arguments)
+
+        project-name
+        (last arguments)
+
+        ns-name
+        (string/replace project-name #"-" "_")]
     (case action
-      "create-project" (unzip {:target (second args)
-                               :name-filter (fn [%]
-                                              (string/replace %
-                                                              #"projectname"
-                                                              ns-name))
+      "create-project" (unzip {:target (second arguments)
+                               :keep-entry? #(kept-entry? (contains? options "--theme") %)
+                               :name-filter #(project-file-name ns-name %)
                                :content-filter (fn [name content]
                                                  (if (string/ends-with? name "index.html")
                                                    (string/replace content

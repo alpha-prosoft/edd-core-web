@@ -7,7 +7,7 @@
             [edd.util :as util]
             [edd.i18n :refer [tr]]
             [clojure.string :as str]
-            [web.primitives.components :refer [RawAppBar RawButton RawDrawer RawGrid
+            [web.primitives.components :refer [EddPageFrameAppBar RawButton RawDrawer RawGrid
                                                RawIconButton RawThemeProvider RawToolbar]]
             [web.primitives.icons.core :refer [KeyboardArrowRightIcon MenuIcon]]
             [web.widgets.snackbar-alert.views :as snackbar-alert.views]))
@@ -83,8 +83,7 @@
                 :spacing 1
                 :sx {:justify-content "center" :width "100%"}}
        [RawGrid {:size {:xs xs :md md}}
-        [RawAppBar {:color      :secondary
-                    :position   "static"}
+        [EddPageFrameAppBar {:position "static"}
 
          [RawToolbar {}
           (when-not (hide-menu)

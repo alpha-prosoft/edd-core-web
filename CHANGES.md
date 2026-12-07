@@ -2,6 +2,8 @@
 
 ## Changes
 
+**[AP-1164]** Cleanup of default theme
+
 **[AP-1159]** Client: ::deps retries a dropped query; date picker keeps a half-typed date
 - ::client/deps resends a query (same request id) when the connection
   drops or the API answers 5xx, like ::client/call does; an error answer

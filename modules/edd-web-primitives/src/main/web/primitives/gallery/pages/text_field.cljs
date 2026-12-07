@@ -57,6 +57,12 @@
                              :value     "fixed"
                              :read-only true}])
 
+     (example {:id :read-only-underline :title "Read only with underline"}
+              [RawTextField {:el-id                    (page/el :text-field :read-only-underline)
+                             :label                    "Read only"
+                             :value                    "fixed"
+                             :read-only-with-underline true}])
+
      (example {:id :disabled :title "Disabled"}
               [RawTextField {:el-id    (page/el :text-field :disabled)
                              :label    "Disabled"

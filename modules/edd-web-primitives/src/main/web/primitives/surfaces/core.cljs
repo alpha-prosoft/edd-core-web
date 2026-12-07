@@ -26,6 +26,9 @@
   (let [control-position (:control-position props)]
     (and (some? control-position) (= control-position :right))))
 
+(def ^:private edd-accordion
+  (utils/edd-styled Accordion "EddAccordion"))
+
 (defn handle-on-expand-funk [expanded? on-expand-func]
   (when (and (some? on-expand-func) expanded?) (on-expand-func))
   expanded?)
@@ -37,16 +40,17 @@
                             summary-style summary-sx
                             summary-class-name
                             details-style details-sx]
-                     :or   {control-position :left elevation 0 disabled false control-sx {}}
+                     :or   {control-position :left disabled false control-sx {}}
                      :as   props} content]
-  [:> Accordion
+  [:> edd-accordion
    (merge
-    {:expanded  (handle-on-expand-funk expanded? on-expand-func)
-     :elevation elevation
-     :sx        (merge
-                 {:width "100%"}
-                 (or sx style))
-     :onChange  on-change}
+    {:expanded (handle-on-expand-funk expanded? on-expand-func)
+     :sx       (merge
+                {:width "100%"}
+                (or sx style))
+     :onChange on-change}
+    (when (some? elevation)
+      {:elevation elevation})
     (utils/with-el-id-as-testid (select-keys props [:el-id])))
 
    [:> AccordionSummary
@@ -78,20 +82,22 @@
                                             (:header props))]])}
            (when (some? summary-class-name) {:class-name summary-class-name}))]
    [:> AccordionDetails
-    {:sx (merge {:padding "0px"} (or details-sx details-style))}
+    {:sx (or details-sx details-style)}
     content]])
 
 (defn RawHeadlessAccordion [{:keys [id el-id expanded? elevation sx styles details-sx details-styles]
-                             :or   {expanded? true elevation 0 sx {}}}
+                             :or   {expanded? true sx {}}}
                             content]
-  [:> Accordion {:id        (or (utils/el-id->string el-id) id)
-                 :expanded  expanded?
-                 :elevation elevation
-                 :sx        (merge {:width "100%"} (or sx styles))}
+  [:> edd-accordion (merge
+                     {:id       (or (utils/el-id->string el-id) id)
+                      :expanded expanded?
+                      :sx       (merge {:width "100%"} (or sx styles))}
+                     (when (some? elevation)
+                       {:elevation elevation}))
    [:> AccordionSummary {:sx {:display "none"}}]
    (into
     [:> AccordionDetails
-     {:sx (merge {:padding "0px"} (or details-sx details-styles))}
+     {:sx (or details-sx details-styles)}
      content])])
 
 (declare accordion-state-id)
@@ -109,6 +115,12 @@
 (defn RawAppBar [props content]
   [:> AppBar (utils/with-el-id-as-testid props) content])
 
+(def ^:private page-frame-app-bar
+  (utils/edd-styled AppBar "EddPageFrameAppBar"))
+
+(defn EddPageFrameAppBar [props content]
+  [:> page-frame-app-bar (utils/with-el-id-as-testid props) content])
+
 (defn RawToolbar [props & children]
   (into
    [:> Toolbar (utils/with-el-id-as-testid props)]
@@ -121,28 +133,28 @@
 
   [:> CardActionArea {:on-click on-click}
    (when (some? header)
-     [:> CardHeader (merge {:slotProps {:title {:variant "h3"}}} header)])
+     [:> CardHeader header])
    (when (some? media)
      [:> CardMedia media])
    [:> CardContent content-props content]])
 
 (defn RawCard [{:keys [header media actions on-click elevation content-props action-props]
-                :or   {elevation 3 content-props {} action-props {}}
+                :or   {content-props {} action-props {}}
                 :as   props} content]
   (let [header-slot-props (or (:slotProps header)
-                              {:title (or
-                                       (:titleTypographyProps header)
-                                       {:variant "h3"})})
+                              (when-let [title-props (:titleTypographyProps header)]
+                                {:title title-props}))
 
         card-props (dissoc props :on-click :header :media :actions :content-props :action-props :titleTypographyProps)
         card-props (utils/with-el-id-as-testid card-props)
         header (when (some? header) (dissoc header :titleTypographyProps))]
     [:> Card
      (merge card-props
-            {:elevation elevation})
+            (when (some? elevation)
+              {:elevation elevation}))
 
      (when (and (nil? on-click) (some? header))
-       [:> CardHeader (merge {:slotProps header-slot-props} header)])
+       [:> CardHeader (merge (when header-slot-props {:slotProps header-slot-props}) header)])
      (when (and (nil? on-click) (some? media))
        [:> CardMedia media])
 

@@ -41,8 +41,7 @@
                       {:isOptionEqualToValue getOptionSelected}))])
 
 (defn RawAlert [{:keys [severity title title-props] :as props} content]
-  [:> Alert (merge {:severity severity
-                    :color    severity}
+  [:> Alert (merge {:severity severity}
                    (utils/with-el-id-as-testid (dissoc props :title :title-props)))
    (when (some? title)
      [:> AlertTitle (if (some? title-props) title-props {}) title])

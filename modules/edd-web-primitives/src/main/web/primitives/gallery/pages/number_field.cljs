@@ -64,5 +64,25 @@
                                :default-value 12345
                                :read-only     true}])
 
+     (example {:id :read-only-underline :title "Number read only with underline"}
+              [RawNumberField {:el-id                    (page/el :number-field :read-only-underline)
+                               :label                    "Read only"
+                               :default-value            12345
+                               :read-only-with-underline true}])
+
+     (example {:id :read-only-negative :title "Number read only, negative colour"}
+              [RawNumberField {:el-id                           (page/el :number-field :read-only-negative)
+                               :label                           "Balance"
+                               :default-value                   -12345
+                               :read-only                       true
+                               :read-only-with-red-number-color true}])
+
      (example {:id :percent :title "Percent"}
-              [percent :percent {}])]}))
+              [percent :percent {}])
+
+     (example {:id :percent-read-only-underline :title "Percent read only with underline"}
+              [RawPercentField {:el-id                    (page/el :number-field :percent-read-only-underline)
+                                :label                    "Percent"
+                                :suffix                   "%"
+                                :default-value            12
+                                :read-only-with-underline true}])]}))

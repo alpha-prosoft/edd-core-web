@@ -5,7 +5,7 @@
             [edd.events :as events]
             [edd.util :as util]
             [edd.i18n :refer [tr]]
-            [web.primitives.components :refer [RawAppBar RawButton RawDrawer RawGrid
+            [web.primitives.components :refer [EddPageFrameAppBar RawButton RawDrawer RawGrid
                                                RawIconButton RawThemeProvider RawToolbar]]
             [web.primitives.icons.core :refer [KeyboardArrowRightIcon MenuIcon]]
             [web.widgets.snackbar-alert.views :as snackbar-alert.views]))
@@ -67,8 +67,7 @@
                             :width "100%"}
                            (generate-container-classes styles theme))}
        [RawGrid {:size {:xs xs :md md}}
-        [RawAppBar {:color      :secondary
-                    :position   "static"}
+        [EddPageFrameAppBar {:position "static"}
 
          [RawToolbar {}
           (when-not (hide-menu)

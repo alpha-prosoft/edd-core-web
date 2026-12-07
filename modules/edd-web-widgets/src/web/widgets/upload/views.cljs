@@ -42,10 +42,11 @@
                   :root-props     {:id (str key "-container")}
                   :input-props    {:id (str key "-field")}}
      [RawGrid {:container true
-               :sx (merge {:border "2px dashed #ccc"
+               :sx (merge {:border "2px dashed"
+                           :borderColor "divider"
                            :border-radius "5px"
                            :padding "10px"
-                           :background-color "#eee"
+                           :bgcolor "action.hover"
                            :align-items "center"
                            :width "100%"}
                           grid-styles)}

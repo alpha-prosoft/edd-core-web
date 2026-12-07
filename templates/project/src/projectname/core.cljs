@@ -3,7 +3,8 @@
             [projectname.i18n :as i18n]
             [projectname.home.core :as home]
             [projectname.about.core :as about]
-            [projectname.page :as page]))
+            [projectname.page :as page]
+            [projectname.theme :as theme]))
 
 (defn ^:export init
   [& [_config]]
@@ -18,7 +19,7 @@
      ;; :error-pages {:not-found   my-custom-404
      ;;               :bad-request my-custom-400}
     :menu         [:home]
-    :theme        {}
+    :theme        theme/theme
     :name         "projectname"
     :body         page/body}))
 

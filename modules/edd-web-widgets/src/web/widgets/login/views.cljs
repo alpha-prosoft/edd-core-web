@@ -183,8 +183,7 @@
                   :el-id     [el :forgot-password]
                   :component "button"
                   :type      "button"
-                  :on-click  #(rf/dispatch [::events/forgot-password])
-                  :color     "primary"}
+                  :on-click  #(rf/dispatch [::events/forgot-password])}
          (tr :forgot-password)]])
 
      [RawGrid {:size 12}

@@ -7,7 +7,7 @@
 
 (defn autocomplete-text-field [^js input-params
                                {:keys [helper-text FormHelperTextProps label disabled required loading error variant]
-                                :or   {label "" variant "standard"}}]
+                                :or   {label ""}}]
   ;; MUI v9 Autocomplete wires the field via slotProps in the renderInput params:
   ;;   .slotProps.input      – Input wrapper: ref, className, adornments, mouse handlers
   ;;   .slotProps.htmlInput  – Native <input>: value, onChange, aria-*, keyboard handlers
@@ -64,12 +64,14 @@
               :inputRef    input-ref
               :label       label
               :size        (-> input-params .-size)
-              :variant     variant
               :disabled    (if (some? disabled) disabled (-> input-params .-disabled))
               :required    required
               :error       error
               :fullWidth   (-> input-params .-fullWidth)
               :helper-text (if (some? helper-text) helper-text (-> input-params .-helperText))}
+       (some? variant)
+       (assoc :variant variant)
+
        use-slot-props?
        (assoc :slotProps
               (cond-> {:input      merged-input-slot
