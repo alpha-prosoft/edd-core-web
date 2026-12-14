@@ -2,6 +2,16 @@
 
 ## Changes
 
+**[AP-1167]** Text field keeps every key typed while the app state catches up
+- RawTextField with a controlled :value shows its own text while the
+  owner is still storing an earlier key, so fast typing or a slow
+  render no longer swallows characters ("Men Beginners Open" -> "en pn")
+- A value the owner changes itself is shown at once; a value the owner
+  refuses is replaced by the owner's value 400 ms after typing stops
+- Fields used with :default-value are unchanged
+- Gallery: text fields whose owner stores late or refuses non-digits,
+  with ITs for both
+
 **[AP-1164]** Cleanup of default theme
 
 **[AP-1159]** Client: ::deps retries a dropped query; date picker keeps a half-typed date

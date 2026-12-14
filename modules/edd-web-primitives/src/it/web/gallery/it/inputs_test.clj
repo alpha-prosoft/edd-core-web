@@ -7,6 +7,7 @@
    [web.primitives.sdk.autocomplete :as autocomplete]
    [web.primitives.sdk.button :as button]
    [web.primitives.sdk.checkbox :as checkbox]
+   [web.primitives.sdk.core :as sdk]
    [web.primitives.sdk.display :as display]
    [web.primitives.sdk.radio :as radio]
    [web.primitives.sdk.select :as select]
@@ -161,6 +162,56 @@
               (is
                (= "value:hello world"
                   (display/text=? (h/readout :text-field :basic) "value:hello world"))))))))
+
+(deftest text-field-keeps-every-key-typed-fast
+  (with-gallery
+    (step "open text field page" #(h/open-page! :text-field))
+
+    (step "keys typed without a pause all arrive"
+          (fn []
+            (let [field (h/el :text-field :basic)]
+
+              (sdk/click! field)
+              (sdk/type-keys! "Kumite Seniors Advanced" 0)
+
+              (is
+               (= "Kumite Seniors Advanced"
+                  (sdk/eventually= "Kumite Seniors Advanced" #(text-field/value field))))
+
+              (is
+               (= "value:Kumite Seniors Advanced"
+                  (display/text=? (h/readout :text-field :basic) "value:Kumite Seniors Advanced"))))))
+
+    (step "an owner that stores the value 300 ms late does not swallow keys"
+          (fn []
+            (let [field (h/el :text-field :slow-owner)]
+
+              (sdk/click! field)
+              (sdk/type-keys! "Men Beginners Open" 20)
+
+              (is
+               (= "Men Beginners Open"
+                  (text-field/value field)))
+
+              (is
+               (= "value:Men Beginners Open"
+                  (display/text=? (h/readout :text-field :slow-owner) "value:Men Beginners Open"))))))
+
+    (step "a value the owner refuses is replaced by the owner's value once typing stops"
+          (fn []
+            (let [field (h/el :text-field :digits-only)]
+
+              (sdk/click! field)
+              (sdk/type-keys! "12" 20)
+              (sdk/type-keys! "x" 20)
+
+              (is
+               (= "12"
+                  (sdk/eventually= "12" #(text-field/value field))))
+
+              (is
+               (= "value:12"
+                  (display/text=? (h/readout :text-field :digits-only) "value:12"))))))))
 
 (deftest text-field-prefilled-and-label
   (with-gallery

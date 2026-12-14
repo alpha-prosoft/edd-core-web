@@ -21,6 +21,7 @@
             ["@mui/material/Slider" :default Slider]
             ["@mui/material/styles" :refer [useTheme]]
 
+            ["react" :as react]
             ["@mui/x-date-pickers/AdapterDateFns" :refer [AdapterDateFns]]
             ["@mui/x-date-pickers" :refer [LocalizationProvider DesktopDatePicker MobileTimePicker]]
             ["moment" :as moment]
@@ -68,6 +69,77 @@
 (defn- themed-picker [{:keys [picker props]}]
   [:> picker (with-themed-variant props (useTheme))])
 
+(def ^:private settle-ms
+  "How long after the last key a controlled field waits for its owner before
+   it shows the owner's `:value` again (an owner may refuse what was typed)."
+  400)
+
+(defn shown-text
+  "What a controlled text field shows for the owner's `value`. `typing` is
+   {:before text :reported #{texts} :latest text} for the keys typed since
+   the owner last agreed, or nil. The owner renders a moment after each key,
+   so a `value` that is the text before those keys, or one reported on the
+   way, is the owner catching up and must not overwrite what was typed since.
+   Any other `value` is the owner's own change and wins."
+  [typing value]
+  (if (and typing
+           (not= value (:latest typing))
+           (or (= value (:before typing))
+               (contains? (:reported typing) value)))
+    (:latest typing)
+    value))
+
+(defn typed
+  "`typing` after the field reported `text` while its owner's value is `value`."
+  [typing value text]
+  {:before   (if typing (:before typing) value)
+   :reported (conj (or (:reported typing) #{}) text)
+   :latest   text})
+
+(defn- typed-text-field*
+  [{:keys [value on-change] :as props}]
+  (let [[_ render!]
+        (react/useState 0)
+
+        typing
+        (react/useRef nil)
+
+        timer
+        (react/useRef nil)
+
+        text
+        (shown-text (.-current typing) value)
+
+        settle!
+        (fn []
+          (set! (.-current typing) nil)
+          (render! inc))]
+    (react/useEffect
+     (fn []
+       (when (= text value)
+         (set! (.-current typing) nil))
+       js/undefined))
+    (react/useEffect
+     (fn []
+       #(js/clearTimeout (.-current timer)))
+     #js [])
+    [utils/adapted-text-field
+     (assoc props
+            :value text
+            :on-change (fn [event]
+                         (on-change event)
+                         (set! (.-current typing)
+                               (typed (.-current typing) value (.. event -target -value)))
+                         (js/clearTimeout (.-current timer))
+                         (set! (.-current timer) (js/setTimeout settle! settle-ms))
+                         (render! inc)))]))
+
+(defn- typed-text-field
+  "A text field with a controlled `:value` that keeps every key: it shows its
+   own text while the owner's value is still on its way."
+  [props]
+  [:f> typed-text-field* props])
+
 (defn RawTextField
   [{:keys [prefix suffix read-only read-only-with-underline input-props InputProps FormHelperTextProps]
     :or   {read-only                false
@@ -90,7 +162,7 @@
                                  (when (some? suffix)
                                    {:endAdornment (r/as-element
                                                    [:> InputAdornment {:position "end"} suffix])}))]
-    [utils/adapted-text-field
+    [(if (contains? props :value) typed-text-field utils/adapted-text-field)
      (merge {:full-width true}
             (shared-utils/with-el-id-as-id
               (dissoc props :transform-func :read-only-with-underline :input-props :InputProps :FormHelperTextProps))

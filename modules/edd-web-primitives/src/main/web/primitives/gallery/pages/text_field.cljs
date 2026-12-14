@@ -6,20 +6,27 @@
    [web.primitives.inputs.core :refer [RawTextField]]))
 
 (defdemo editable [variant props]
-  (let [state (r/atom {:value (or (:value props) "")})]
+  (let [state (r/atom {:value (or (:value props) "")})
+
+        store!
+        (fn [value]
+          (when ((:accepts? props (constantly true)) value)
+            (swap! state assoc :value value)))]
     (fn []
       [:div
        [RawTextField
         (merge {:el-id     (page/el :text-field variant)
                 :label     "Field"
                 :value     (:value @state)
-                :on-change #(swap! state assoc :value %)}
-               (dissoc props :value))]
+                :on-change (if-let [delay-ms (:owner-delay-ms props)]
+                             (fn [value] (js/setTimeout #(store! value) delay-ms))
+                             store!)}
+               (dissoc props :value :owner-delay-ms :accepts?))]
        [:div {:data-testid (page/testid :text-field variant :readout)}
         (str "value:" (:value @state))]])))
 
 (def ^:private props-doc
-  [{:name :value                    :type "string"  :default "—"     :doc "Controlled value."}
+  [{:name :value                    :type "string"  :default "—"     :doc "Controlled value. Keys typed while the owner is still storing the previous one are kept; a value the owner refuses is shown again shortly after typing stops."}
    {:name :on-change                :type "fn"      :default "—"     :doc "Called with the (transformed) string value."}
    {:name :transform-func           :type "fn"      :default "identity" :doc "Transforms input before on-change and display."}
    {:name :label                    :type "string"  :default "—"     :doc "Field label."}
@@ -44,6 +51,12 @@
 
      (example {:id :prefilled :title "Prefilled"}
               [editable :prefilled {:value "hello"}])
+
+     (example {:id :slow-owner :title "Owner stores the value 300 ms late"}
+              [editable :slow-owner {:owner-delay-ms 300}])
+
+     (example {:id :digits-only :title "Owner refuses anything but digits"}
+              [editable :digits-only {:accepts? #(some? (re-matches #"\d*" %))}])
 
      (example {:id :prefix :title "With prefix"}
               [editable :prefix {:prefix "$"}])
