@@ -2,6 +2,12 @@
 
 ## Changes
 
+**[AP-1173]** Login widget: a reloaded page keeps the session in production builds
+The refreshed id-token was read from Cognito's answer as .-id_token.
+Advanced compilation renames that property, so in release builds every
+session restore saw no token, dropped the stored session and opened the
+login dialog. Cognito's answers are now read by their literal keys.
+
 **[AP-1167]** Text field keeps every key typed while the app state catches up
 - RawTextField with a controlled :value shows its own text while the
   owner is still storing an earlier key, so fast typing or a slow

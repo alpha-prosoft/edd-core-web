@@ -5,7 +5,8 @@
             [web.widgets.login.db :as db]
             [web.widgets.login.utils :as utils]
             [re-frame.core :as rf]
-            [edd.db :as edd-db]))
+            [edd.db :as edd-db]
+            [goog.object :as gobj]))
 
 (defn store-auth!
   "Persist auth tokens to localStorage under the \"auth\" key."
@@ -138,7 +139,7 @@
 (defn match-error-message
   [body]
   (let [message
-        (.-message body)
+        (gobj/get body "message")
 
         message-type
         (aget body "__type")]
@@ -300,7 +301,7 @@
                        (if (.-ok response)
                          (.then (.json response)
                                 (fn [answer]
-                                  (let [id-token (.-id_token answer)]
+                                  (let [id-token (gobj/get answer "id_token")]
                                     (if (valid-id-token? id-token)
                                       (on-token id-token)
                                       (on-lost)))))
